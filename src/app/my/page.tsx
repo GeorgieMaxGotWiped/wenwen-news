@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/lib/actions";
-import { getSessionUser } from "@/lib/auth";
+import { getActiveUser } from "@/lib/auth";
 import { categoryName } from "@/lib/categories";
-import { listSubmissions, type SubmissionStatus } from "@/lib/submissions";
+import { listSubmissionsByAuthor, type SubmissionStatus } from "@/lib/submissions";
 
 export const metadata: Metadata = {
   title: "我的投稿",
 };
+
+export const dynamic = "force-dynamic";
 
 const STATUS: Record<SubmissionStatus, { label: string; className: string }> = {
   pending: { label: "待审核", className: "chip chip-pending" },
@@ -28,10 +30,10 @@ export default async function MyPage({
 }: {
   searchParams: Promise<{ ok?: string }>;
 }) {
-  const user = await getSessionUser();
+  const user = await getActiveUser();
   if (!user) redirect("/login?next=/my");
   const params = await searchParams;
-  const submissions = (await listSubmissions()).filter((item) => item.authorId === user.id);
+  const submissions = await listSubmissionsByAuthor(user.id);
 
   return (
     <div className="page-narrow">

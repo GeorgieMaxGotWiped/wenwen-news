@@ -14,7 +14,9 @@ const schema = [
     avatar TEXT,
     salt TEXT NOT NULL,
     hash TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    banned_at TEXT,
+    ban_reason TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS submissions (
     id TEXT PRIMARY KEY,
@@ -46,11 +48,34 @@ const schema = [
     author_id TEXT NOT NULL,
     author_name TEXT NOT NULL,
     author_avatar TEXT,
+    reply_to_id TEXT,
+    reply_to_name TEXT,
     body TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved'
   )`,
   `CREATE INDEX IF NOT EXISTS comments_post_slug_idx
     ON comments (post_slug, created_at)`,
+  `CREATE TABLE IF NOT EXISTS post_reactions (
+    post_slug TEXT NOT NULL,
+    reaction TEXT NOT NULL,
+    actor_key TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (post_slug, reaction, actor_key)
+  )`,
+  `CREATE INDEX IF NOT EXISTS post_reactions_post_slug_idx
+    ON post_reactions (post_slug)`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    key TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rate_limits_key_created_idx
+    ON rate_limits (key, created_at)`,
+  `CREATE TABLE IF NOT EXISTS site_config (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
 ];
 
 const globalDatabase = globalThis as typeof globalThis & {
@@ -73,6 +98,33 @@ function databaseConfig(): { url: string; authToken?: string } {
   return { url: pathToFileURL(localDatabasePath).href };
 }
 
+async function ensureColumns(client: Client): Promise<void> {
+  const userInfo = await client.execute("PRAGMA table_info(users)");
+  const userCols = new Set(userInfo.rows.map((row) => String(row.name)));
+  if (!userCols.has("banned_at")) {
+    await client.execute("ALTER TABLE users ADD COLUMN banned_at TEXT");
+  }
+  if (!userCols.has("ban_reason")) {
+    await client.execute("ALTER TABLE users ADD COLUMN ban_reason TEXT");
+  }
+
+  const commentInfo = await client.execute("PRAGMA table_info(comments)");
+  const commentCols = new Set(commentInfo.rows.map((row) => String(row.name)));
+  if (!commentCols.has("status")) {
+    await client.execute("ALTER TABLE comments ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'");
+  }
+  if (!commentCols.has("reply_to_id")) {
+    await client.execute("ALTER TABLE comments ADD COLUMN reply_to_id TEXT");
+  }
+  if (!commentCols.has("reply_to_name")) {
+    await client.execute("ALTER TABLE comments ADD COLUMN reply_to_name TEXT");
+  }
+
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS comments_status_created_idx ON comments (status, created_at DESC)",
+  );
+}
+
 async function createDatabase(): Promise<Client> {
   const config = databaseConfig();
   if (config.url.startsWith("file:")) {
@@ -81,6 +133,7 @@ async function createDatabase(): Promise<Client> {
 
   const client = createClient(config);
   await client.batch(schema, "write");
+  await ensureColumns(client);
   return client;
 }
 

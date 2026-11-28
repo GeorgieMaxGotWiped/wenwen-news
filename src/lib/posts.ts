@@ -123,6 +123,7 @@ export function getSearchIndex(): SearchIndexItem[] {
       return { meta: toMeta(file, data, content), content };
     })
     .filter(({ meta }) => IS_DEV || !meta.draft)
+    .sort((a, b) => sortByDate(a.meta, b.meta))
     .map(({ meta, content }) => ({
       slug: meta.slug,
       title: meta.title,
@@ -131,8 +132,7 @@ export function getSearchIndex(): SearchIndexItem[] {
       categoryName: categoryName(meta.category),
       excerpt: meta.excerpt,
       text: plainText(content).slice(0, 1500),
-    }))
-    .sort((a, b) => b.dateText.localeCompare(a.dateText, "zh-CN"));
+    }));
 }
 
 export function formatDate(date: string): string {

@@ -5,12 +5,26 @@ import { registerAction } from "@/lib/actions";
 
 type State = { error?: string };
 
-export default function RegisterForm() {
+export default function RegisterForm({ requireInviteCode }: { requireInviteCode: boolean }) {
   const [state, formAction, pending] = useActionState<State, FormData>(registerAction, {});
 
   return (
     <form action={formAction} className="form">
       {state.error ? <p className="alert alert-error">{state.error}</p> : null}
+      {requireInviteCode ? (
+        <div className="field">
+          <label htmlFor="register-invite">校内邀请码</label>
+          <input
+            id="register-invite"
+            className="input"
+            type="text"
+            name="inviteCode"
+            autoComplete="off"
+            required
+          />
+          <span className="hint">向编辑部或校内同学获取邀请码后才能注册。</span>
+        </div>
+      ) : null}
       <div className="field">
         <label htmlFor="register-name">昵称</label>
         <input

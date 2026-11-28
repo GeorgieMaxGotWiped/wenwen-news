@@ -1,6 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { put as blobPut } from "@vercel/blob";
+import { del as blobDel, put as blobPut } from "@vercel/blob";
 
 const remoteEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 export const remoteStoreEnabled = remoteEnabled;
@@ -36,4 +36,24 @@ export async function storePut(
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, body);
   return { pathname: safe, url: `/api/blob/${safe}` };
+}
+
+export async function storeDelete(urlOrPath: string): Promise<void> {
+  if (!urlOrPath) return;
+  if (remoteEnabled && urlOrPath.startsWith("https://")) {
+    try {
+      await blobDel(urlOrPath);
+    } catch {
+      // 忽略清理旧文件时的失败
+    }
+    return;
+  }
+  if (urlOrPath.startsWith("/api/blob/")) {
+    try {
+      const file = localPath(urlOrPath.slice("/api/blob/".length));
+      await unlink(file);
+    } catch {
+      // 文件不存在时忽略
+    }
+  }
 }

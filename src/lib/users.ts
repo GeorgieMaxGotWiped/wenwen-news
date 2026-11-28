@@ -11,6 +11,8 @@ export type StoredUser = {
   salt: string;
   hash: string;
   createdAt: string;
+  bannedAt?: string;
+  banReason?: string;
 };
 
 const userId = (email: string) =>
@@ -26,6 +28,8 @@ function toUser(row: Record<string, unknown>): StoredUser {
     salt: String(row.salt),
     hash: String(row.hash),
     createdAt: String(row.created_at),
+    bannedAt: row.banned_at == null ? undefined : String(row.banned_at),
+    banReason: row.ban_reason == null ? undefined : String(row.ban_reason),
   };
 }
 
@@ -61,6 +65,16 @@ export async function listUsers(): Promise<StoredUser[]> {
   const db = await getDatabase();
   const result = await db.execute("SELECT * FROM users ORDER BY created_at ASC");
   return result.rows.map(toUser);
+}
+
+export async function setUserBan(id: string, banned: boolean, reason?: string): Promise<void> {
+  const db = await getDatabase();
+  const bannedAt = banned ? new Date().toISOString() : null;
+  const cleanReason = banned ? reason?.trim().slice(0, 200) || null : null;
+  await db.execute({
+    sql: "UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?",
+    args: [bannedAt, cleanReason, id],
+  });
 }
 
 export async function createUser(input: {

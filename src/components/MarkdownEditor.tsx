@@ -10,6 +10,8 @@ export default function MarkdownEditor({
   name,
   required,
   defaultValue = "",
+  value: controlledValue,
+  onChange,
   rows = 18,
   maxLength,
   placeholder = PLACEHOLDER,
@@ -19,12 +21,15 @@ export default function MarkdownEditor({
   name: string;
   required?: boolean;
   defaultValue?: string;
+  value?: string;
+  onChange?: (next: string) => void;
   rows?: number;
   maxLength?: number;
   placeholder?: string;
   compact?: boolean;
 }) {
-  const [value, setValue] = useState(defaultValue);
+  const [innerValue, setInnerValue] = useState(defaultValue);
+  const value = controlledValue !== undefined ? controlledValue : innerValue;
   const [html, setHtml] = useState("");
   const [rendering, setRendering] = useState(false);
   const latest = useRef(0);
@@ -57,6 +62,11 @@ export default function MarkdownEditor({
     };
   }, [value]);
 
+  const handleChange = (next: string) => {
+    if (controlledValue === undefined) setInnerValue(next);
+    onChange?.(next);
+  };
+
   return (
     <div className={compact ? "md-editor md-editor-compact" : "md-editor"}>
       <div className="md-editor-pane">
@@ -71,7 +81,7 @@ export default function MarkdownEditor({
           maxLength={maxLength}
           required={required}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => handleChange(event.target.value)}
           placeholder={placeholder}
         />
       </div>

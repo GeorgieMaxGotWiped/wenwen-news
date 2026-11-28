@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import ProfileForm from "@/components/ProfileForm";
-import { getSessionUser } from "@/lib/auth";
-import { findUserById } from "@/lib/users";
+import { getActiveUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "个人资料",
@@ -12,10 +11,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
-  const session = await getSessionUser();
-  if (!session) redirect("/login?next=/profile");
-  const user = await findUserById(session.id);
-  if (!user) redirect("/login");
+  const user = await getActiveUser();
+  if (!user) redirect("/login?next=/profile");
 
   return (
     <div className="page-narrow">
