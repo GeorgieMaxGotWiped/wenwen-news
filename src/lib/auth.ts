@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { findUserById, type StoredUser } from "@/lib/users";
 
 export const SESSION_COOKIE = "wenwen_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -105,4 +106,29 @@ export function isAdminEmail(email: string): boolean {
     ...parseEmailList(process.env.ADMIN_EMAILS_EXTRA),
   ];
   return list.includes(email.trim().toLowerCase());
+}
+
+export type SessionState =
+  | { status: "guest" }
+  | { status: "banned"; user: StoredUser }
+  | { status: "active"; user: StoredUser };
+
+export async function getSessionState(): Promise<SessionState> {
+  const session = await getSessionUser();
+  if (!session) return { status: "guest" };
+  const record = await findUserById(session.id);
+  if (!record) return { status: "guest" };
+  if (record.bannedAt) return { status: "banned", user: record };
+  return { status: "active", user: record };
+}
+
+export async function getActiveUser(): Promise<StoredUser | null> {
+  const state = await getSessionState();
+  return state.status === "active" ? state.user : null;
+}
+
+export function banMessage(user: Pick<StoredUser, "banReason">): string {
+  return user.banReason
+    ? `该账号已被限制使用：${user.banReason}`
+    : "该账号已被限制使用，如有疑问请联系编辑部。";
 }

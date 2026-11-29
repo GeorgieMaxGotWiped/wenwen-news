@@ -143,3 +143,22 @@ export async function listSubmissions(): Promise<Submission[]> {
   const result = await db.execute("SELECT * FROM submissions ORDER BY created_at DESC");
   return result.rows.map(toSubmission);
 }
+
+export async function listSubmissionsByAuthor(authorId: string): Promise<Submission[]> {
+  const db = await getDatabase();
+  const result = await db.execute({
+    sql: "SELECT * FROM submissions WHERE author_id = ? ORDER BY created_at DESC",
+    args: [authorId],
+  });
+  return result.rows.map(toSubmission);
+}
+
+export async function findApprovedSubmissionBySlug(slug: string): Promise<Submission | null> {
+  const db = await getDatabase();
+  const result = await db.execute({
+    sql: "SELECT * FROM submissions WHERE status = 'approved' AND published_slug = ? LIMIT 1",
+    args: [slug],
+  });
+  const row = result.rows[0];
+  return row ? toSubmission(row) : null;
+}

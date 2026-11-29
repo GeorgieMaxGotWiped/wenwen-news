@@ -1,5 +1,6 @@
 import Link from "next/link";
 import EmptyPlate from "@/components/EmptyPlate";
+import HomeActivityRail from "@/components/HomeActivityRail";
 import PageArt from "@/components/PageArt";
 import PostRow from "@/components/PostRow";
 import { CATEGORIES, categoryName } from "@/lib/categories";
@@ -57,6 +58,7 @@ export default function HomePage() {
               ))}
             </ul>
           </section>
+          <HomeActivityRail />
           <section>
             <h2 className="kicker">关于本刊</h2>
             <p className="rail-note">{SITE_DESCRIPTION}</p>

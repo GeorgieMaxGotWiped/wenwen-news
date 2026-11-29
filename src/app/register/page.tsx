@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import RegisterForm from "@/components/RegisterForm";
-import { getSessionUser } from "@/lib/auth";
+import { getActiveUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "注册",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function RegisterPage() {
-  const user = await getSessionUser();
+  const user = await getActiveUser();
   if (user) redirect("/my");
 
   return (

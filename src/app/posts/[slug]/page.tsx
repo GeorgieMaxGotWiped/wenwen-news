@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import ArticleReactions from "@/components/ArticleReactions";
 import CommentSection from "@/components/CommentSection";
 import { categoryName } from "@/lib/categories";
 import { formatDate, getAllPosts, getPost } from "@/lib/posts";
@@ -56,7 +57,7 @@ export default async function PostPage({ params }: Props) {
       <div className="end-mark" aria-hidden="true">
         完
       </div>
-      <p className="article-copyright">本文版权归作者所有，未经许可请勿转载或二次发布。</p>
+      <ArticleReactions slug={post.slug} title={post.title} />
       <CommentSection slug={post.slug} />
       <Link className="article-back" href="/">
         ← 返回头版

@@ -2,29 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import SectionEditForm from "@/components/SectionEditForm";
-import { getSessionUser, isAdminEmail } from "@/lib/auth";
+import { getActiveUser, isAdminEmail } from "@/lib/auth";
 import { CATEGORIES, categoryName, isCategory } from "@/lib/categories";
 import { formatDate, getAllPosts } from "@/lib/posts";
-import { listSubmissions } from "@/lib/submissions";
+import { listSubmissionsByAuthor } from "@/lib/submissions";
 
 export const metadata: Metadata = {
   title: "修改文章分区",
 };
+
+export const dynamic = "force-dynamic";
 
 export default async function ManagePage({
   searchParams,
 }: {
   searchParams: Promise<{ msg?: string; slug?: string; category?: string; detail?: string }>;
 }) {
-  const user = await getSessionUser();
+  const user = await getActiveUser();
   if (!user) redirect("/login?next=/manage");
 
   const params = await searchParams;
   const admin = isAdminEmail(user.email);
-  const submissions = await listSubmissions();
+  const submissions = admin ? [] : await listSubmissionsByAuthor(user.id);
   const ownedSlugs = new Set(
     submissions
-      .filter((item) => item.status === "approved" && item.authorId === user.id && item.publishedSlug)
+      .filter((item) => item.status === "approved" && item.publishedSlug)
       .map((item) => item.publishedSlug as string),
   );
   const posts = getAllPosts()
@@ -66,6 +68,9 @@ export default async function ManagePage({
         <p className="alert alert-error">文章不存在或已经下线。</p>
       ) : null}
       {params.msg === "invalid" ? <p className="alert alert-error">请选择有效分区。</p> : null}
+      {params.msg === "ratelimit" ? (
+        <p className="alert alert-error">修改分区过于频繁，请明天再试，或联系编辑部协助调整。</p>
+      ) : null}
       {params.msg === "error" ? (
         <p className="alert alert-error">修改失败：{params.detail ?? "未知错误"}</p>
       ) : null}

@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
-import { getSessionUser } from "@/lib/auth";
+import { getActiveUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "登录",
 };
+
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const user = await getSessionUser();
+  const user = await getActiveUser();
   if (user) redirect("/my");
   const params = await searchParams;
   const next = typeof params.next === "string" ? params.next : "/my";
