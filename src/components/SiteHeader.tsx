@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AccountNav from "@/components/AccountNav";
+import MobileMenu from "@/components/MobileMenu";
 import SectionNav from "@/components/SectionNav";
 
 export default function SiteHeader() {
@@ -19,6 +20,7 @@ export default function SiteHeader() {
           <a href="/feed.xml">RSS</a>
         </nav>
         <AccountNav />
+        <MobileMenu />
       </div>
     </header>
   );
