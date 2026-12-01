@@ -145,6 +145,12 @@ export default function MarkdownEditor({
     setActiveLine(el.value.slice(0, pos).split("\n").length);
   }, []);
 
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      setViewMode("edit");
+    }
+  }, []);
+
   // 渲染 Markdown 预览（防抖）
   useEffect(() => {
     const request = latestRenderRef.current + 1;
