@@ -1963,9 +1963,9 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -1973,21 +1973,52 @@ a {
 .md-toolbar-group {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 2px;
+  flex-wrap: nowrap;
+  gap: 1px;
+}
+
+.md-toolbar-format {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.md-toolbar-format::-webkit-scrollbar {
+  display: none;
 }
 
 .md-toolbar-right {
+  flex: 0 0 auto;
   margin-left: auto;
+  gap: 2px;
+}
+
+.md-toolbar-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.md-toolbar-utils {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
 }
 
 .md-tool-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
+  flex: 0 0 auto;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1996,7 +2027,16 @@ a {
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.md-toolbar-modes .md-tool-btn {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
 }
 
 .md-tool-btn svg {
@@ -2007,6 +2047,9 @@ a {
 
 .md-tool-text {
   font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .md-tool-btn:hover:not(:disabled) {
@@ -2027,9 +2070,10 @@ a {
 
 .md-tool-sep {
   display: inline-block;
+  flex: 0 0 auto;
   width: 1px;
   height: 16px;
-  margin: 0 4px;
+  margin: 0 3px;
   background: var(--line-strong);
 }
 
@@ -2242,19 +2286,56 @@ a {
   color: var(--accent);
 }
 
-@media (max-width: 760px) {
-  .md-toolbar-group:first-child {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: 100%;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+@media (max-width: 700px) {
+  .md-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
   }
 
-  .md-toolbar-group:first-child::-webkit-scrollbar {
+  .md-toolbar-format {
+    width: 100%;
+    padding: 6px 8px;
+    gap: 2px;
+  }
+
+  .md-toolbar-format .md-tool-btn {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 5px;
+  }
+
+  .md-toolbar-right {
+    width: 100%;
+    margin-left: 0;
+    padding: 5px 8px;
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    background: rgba(14, 21, 22, 0.35);
+  }
+
+  .md-toolbar-right-sep {
     display: none;
   }
 
+  .md-toolbar-modes .md-tool-btn {
+    min-width: 28px;
+    height: 26px;
+    padding: 0 6px;
+  }
+
+  .md-toolbar-utils {
+    gap: 2px;
+  }
+
+  .md-toolbar-utils .md-tool-btn {
+    min-width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 760px) {
   .md-workspace {
     grid-template-columns: 1fr;
     height: auto;

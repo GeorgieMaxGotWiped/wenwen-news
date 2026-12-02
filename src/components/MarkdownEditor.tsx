@@ -324,7 +324,7 @@ export default function MarkdownEditor({
   return (
     <div className={rootClassName}>
       <div className="md-toolbar" role="toolbar" aria-label="Markdown 格式工具栏">
-        <div className="md-toolbar-group">
+        <div className="md-toolbar-group md-toolbar-format">
           <button
             type="button"
             className="md-tool-btn md-tool-text"
@@ -386,12 +386,21 @@ export default function MarkdownEditor({
           </button>
           <button
             type="button"
-            className="md-tool-btn md-tool-text"
+            className="md-tool-btn"
             title="行内代码"
             aria-label="行内代码"
             onClick={() => runTransform((s) => wrapSelection(s, "`", "`", "code"))}
           >
-            <code>`</code>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M5.8 4.5L2.3 8l3.5 3.5M10.2 4.5L13.7 8l-3.5 3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
 
           <span className="md-tool-sep" aria-hidden="true" />
@@ -450,11 +459,21 @@ export default function MarkdownEditor({
             onClick={() => runTransform((s) => insertBlock(s, "```\n代码内容\n```", 4, 4))}
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3.5l-2 9"
+              <rect
+                x="1.8"
+                y="2.5"
+                width="12.4"
+                height="11"
+                rx="1.6"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.4"
+                strokeWidth="1.35"
+              />
+              <path
+                d="M5.6 6.2L3.9 8l1.7 1.8M10.4 6.2L12.1 8l-1.7 1.8M8.7 5.5l-1.4 5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -576,129 +595,133 @@ export default function MarkdownEditor({
         </div>
 
         <div className="md-toolbar-group md-toolbar-right">
-          <button
-            type="button"
-            className={viewMode === "edit" ? "md-tool-btn is-active" : "md-tool-btn"}
-            title="仅编辑"
-            aria-label="仅编辑"
-            aria-pressed={viewMode === "edit"}
-            onClick={() => setViewMode("edit")}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect
-                x="2"
-                y="2.5"
-                width="12"
-                height="11"
-                rx="1.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-              <path d="M4.5 6h4.5M4.5 8.5h7M4.5 11h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={viewMode === "split" ? "md-tool-btn is-active" : "md-tool-btn"}
-            title="双栏对比"
-            aria-label="双栏对比"
-            aria-pressed={viewMode === "split"}
-            onClick={() => setViewMode("split")}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect
-                x="2"
-                y="2.5"
-                width="12"
-                height="11"
-                rx="1.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-              <path d="M8 2.5v11" stroke="currentColor" strokeWidth="1.4" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={viewMode === "preview" ? "md-tool-btn is-active" : "md-tool-btn"}
-            title="仅预览"
-            aria-label="仅预览"
-            aria-pressed={viewMode === "preview"}
-            onClick={() => setViewMode("preview")}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4-6.2-4-6.2-4z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-              <circle cx="8" cy="8" r="1.7" fill="currentColor" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={fullscreen ? "md-tool-btn is-active" : "md-tool-btn"}
-            title={fullscreen ? "退出全屏 (Esc)" : "全屏编辑"}
-            aria-label={fullscreen ? "退出全屏" : "全屏编辑"}
-            aria-pressed={fullscreen}
-            onClick={() => setFullscreen((prev) => !prev)}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2.5 5.5V2.5h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          <div className="md-toolbar-modes" role="group" aria-label="视图切换">
+            <button
+              type="button"
+              className={viewMode === "edit" ? "md-tool-btn is-active" : "md-tool-btn"}
+              title="仅编辑"
+              aria-label="仅编辑"
+              aria-pressed={viewMode === "edit"}
+              onClick={() => setViewMode("edit")}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="2"
+                  y="2.5"
+                  width="12"
+                  height="11"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <path d="M4.5 6h4.5M4.5 8.5h7M4.5 11h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={viewMode === "split" ? "md-tool-btn is-active" : "md-tool-btn"}
+              title="双栏对比"
+              aria-label="双栏对比"
+              aria-pressed={viewMode === "split"}
+              onClick={() => setViewMode("split")}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="2"
+                  y="2.5"
+                  width="12"
+                  height="11"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <path d="M8 2.5v11" stroke="currentColor" strokeWidth="1.4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={viewMode === "preview" ? "md-tool-btn is-active" : "md-tool-btn"}
+              title="仅预览"
+              aria-label="仅预览"
+              aria-pressed={viewMode === "preview"}
+              onClick={() => setViewMode("preview")}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4-6.2-4-6.2-4z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <circle cx="8" cy="8" r="1.7" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
 
-          <span className="md-tool-sep" aria-hidden="true" />
+          <span className="md-tool-sep md-toolbar-right-sep" aria-hidden="true" />
 
-          <button
-            type="button"
-            className={showHelp ? "md-tool-btn is-active" : "md-tool-btn"}
-            title="Markdown 语法提示"
-            aria-label="Markdown 语法提示"
-            aria-expanded={showHelp}
-            onClick={() => setShowHelp((prev) => !prev)}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
-              <path
-                d="M6.5 6.3a1.6 1.6 0 1 1 2.4 1.4c-.6.3-.9.7-.9 1.4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-              <circle cx="8" cy="11.4" r="0.8" fill="currentColor" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="撤销上一步格式操作"
-            aria-label="撤销"
-            disabled={undoCount === 0}
-            onClick={handleUndo}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M5 5.5H2.5V3M2.8 5.5A5.5 5.5 0 1 1 3.5 11"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          <div className="md-toolbar-utils">
+            <button
+              type="button"
+              className={fullscreen ? "md-tool-btn is-active" : "md-tool-btn"}
+              title={fullscreen ? "退出全屏 (Esc)" : "全屏编辑"}
+              aria-label={fullscreen ? "退出全屏" : "全屏编辑"}
+              aria-pressed={fullscreen}
+              onClick={() => setFullscreen((prev) => !prev)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M2.5 5.5V2.5h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={showHelp ? "md-tool-btn is-active" : "md-tool-btn"}
+              title="Markdown 语法提示"
+              aria-label="Markdown 语法提示"
+              aria-expanded={showHelp}
+              onClick={() => setShowHelp((prev) => !prev)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                <path
+                  d="M6.5 6.3a1.6 1.6 0 1 1 2.4 1.4c-.6.3-.9.7-.9 1.4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+                <circle cx="8" cy="11.4" r="0.8" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="撤销上一步格式操作"
+              aria-label="撤销"
+              disabled={undoCount === 0}
+              onClick={handleUndo}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M5 5.5H2.5V3M2.8 5.5A5.5 5.5 0 1 1 3.5 11"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 
