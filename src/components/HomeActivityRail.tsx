@@ -15,6 +15,7 @@ type RecentComment = {
   id: string;
   postSlug: string;
   postTitle: string;
+  href?: string;
   authorName: string;
   excerpt: string;
   createdAt: string;
@@ -80,7 +81,10 @@ export default function HomeActivityRail() {
           <ul className="rail-activity-list">
             {data.recentComments.map((item) => (
               <li className="rail-activity-item" key={item.id}>
-                <Link className="rail-activity-link" href={`/posts/${item.postSlug}#comment-${item.id}`}>
+                <Link
+                  className="rail-activity-link"
+                  href={item.href ?? `/posts/${item.postSlug}#comment-${item.id}`}
+                >
                   <span className="rail-activity-excerpt">
                     <strong>{item.authorName}</strong>：{item.excerpt}
                   </span>

@@ -77,6 +77,75 @@ const schema = [
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS majsoul_registrations (
+    season TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    majsoul_name TEXT NOT NULL,
+    majsoul_uid TEXT NOT NULL,
+    rank_label TEXT,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'approved',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (season, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS majsoul_registrations_season_idx
+    ON majsoul_registrations (season, status, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS majsoul_records (
+    id TEXT PRIMARY KEY,
+    season TEXT NOT NULL,
+    user_id TEXT,
+    player_name TEXT NOT NULL,
+    majsoul_uid TEXT,
+    match_mode TEXT NOT NULL,
+    placement INTEGER NOT NULL,
+    raw_score INTEGER NOT NULL,
+    pt REAL NOT NULL,
+    paipu_url TEXT,
+    screenshot_url TEXT,
+    highlight_title TEXT,
+    highlight_note TEXT,
+    is_yakuman INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'player',
+    status TEXT NOT NULL DEFAULT 'pending',
+    review_note TEXT,
+    created_at TEXT NOT NULL,
+    reviewed_at TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS majsoul_records_season_status_idx
+    ON majsoul_records (season, status, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS majsoul_records_season_user_idx
+    ON majsoul_records (season, user_id)`,
+  `CREATE TABLE IF NOT EXISTS majsoul_wwyd_puzzles (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    round_info TEXT NOT NULL,
+    dora_indicator TEXT NOT NULL,
+    hand_tiles TEXT NOT NULL,
+    tsumo_tile TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    recommended_tile TEXT,
+    analysis TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS majsoul_wwyd_votes (
+    puzzle_id TEXT NOT NULL,
+    actor_key TEXT NOT NULL,
+    tile TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (puzzle_id, actor_key)
+  )`,
+  `CREATE TABLE IF NOT EXISTS user_badges (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT 'gold',
+    event_key TEXT NOT NULL DEFAULT 'majsoul',
+    granted_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS user_badges_user_idx
+    ON user_badges (user_id, granted_at DESC)`,
 ];
 
 const globalDatabase = globalThis as typeof globalThis & {

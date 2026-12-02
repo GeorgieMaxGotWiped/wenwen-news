@@ -5,8 +5,13 @@ import { usePathname } from "next/navigation";
 import { CATEGORIES } from "@/lib/categories";
 
 const NAV = [
-  { href: "/", label: "头版" },
-  ...CATEGORIES.map((category) => ({ href: `/sections/${category.slug}`, label: category.name })),
+  { href: "/", label: "头版", match: "/" },
+  ...CATEGORIES.map((category) => ({
+    href: `/sections/${category.slug}`,
+    label: category.name,
+    match: `/sections/${category.slug}`,
+  })),
+  { href: "/events/majsoul", label: "活动", match: "/events" },
 ];
 
 export default function SectionNav() {
@@ -15,7 +20,7 @@ export default function SectionNav() {
   return (
     <nav className="sectionnav" aria-label="栏目">
       {NAV.map((item) => {
-        const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        const active = item.match === "/" ? pathname === "/" : pathname.startsWith(item.match);
         return (
           <Link
             key={item.href}

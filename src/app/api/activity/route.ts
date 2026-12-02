@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { categoryName } from "@/lib/categories";
-import { getCommentCountsByPost, listRecentComments } from "@/lib/comments";
+import { getCommentCountsByPost, isEventCommentSlug, listRecentComments } from "@/lib/comments";
 import { getAllPosts } from "@/lib/posts";
 import { getReactionCountsByPost } from "@/lib/reactions";
 import { findUserById } from "@/lib/users";
@@ -23,20 +23,26 @@ export async function GET() {
   ]);
 
   const visibleComments = comments
-    .filter((comment) => postMap.has(comment.postSlug))
+    .filter((comment) => postMap.has(comment.postSlug) || isEventCommentSlug(comment.postSlug))
     .slice(0, 5);
   const authorIds = [...new Set(visibleComments.map((comment) => comment.authorId))];
   const users = await Promise.all(authorIds.map((id) => findUserById(id)));
   const userById = new Map(users.filter((u) => u !== null).map((u) => [u.id, u]));
 
-  const recentComments = visibleComments.map((comment) => ({
-    id: comment.id,
-    postSlug: comment.postSlug,
-    postTitle: postMap.get(comment.postSlug)!.title,
-    authorName: userById.get(comment.authorId)?.name ?? comment.authorName,
-    excerpt: summarize(comment.body),
-    createdAt: comment.createdAt,
-  }));
+  const recentComments = visibleComments.map((comment) => {
+    const isEvent = isEventCommentSlug(comment.postSlug);
+    return {
+      id: comment.id,
+      postSlug: comment.postSlug,
+      postTitle: isEvent ? "「文文杯」雀魂校园赛" : postMap.get(comment.postSlug)!.title,
+      href: isEvent
+        ? `/events/majsoul#comment-${comment.id}`
+        : `/posts/${comment.postSlug}#comment-${comment.id}`,
+      authorName: userById.get(comment.authorId)?.name ?? comment.authorName,
+      excerpt: summarize(comment.body),
+      createdAt: comment.createdAt,
+    };
+  });
 
   const hotPosts = posts
     .map((post) => {

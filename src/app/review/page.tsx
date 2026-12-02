@@ -11,7 +11,7 @@ import {
 } from "@/lib/actions";
 import { getActiveUser, isAdminEmail } from "@/lib/auth";
 import { categoryName } from "@/lib/categories";
-import { listPendingComments, listRecentComments } from "@/lib/comments";
+import { isEventCommentSlug, listPendingComments, listRecentComments } from "@/lib/comments";
 import { renderMarkdown } from "@/lib/markdown";
 import { isCommentModerationEnabled } from "@/lib/moderation";
 import { getAllPosts } from "@/lib/posts";
@@ -67,6 +67,9 @@ export default async function ReviewPage({
       <div className="page-head">
         <h1 className="section-title">投稿审核</h1>
         <div className="page-head-actions">
+          <Link className="btn btn-ghost btn-sm" href="/review/majsoul">
+            雀魂活动管理
+          </Link>
           <Link className="btn btn-ghost btn-sm" href="/manage">
             修改已发布文章分区
           </Link>
@@ -180,8 +183,16 @@ export default async function ReviewPage({
                 </div>
                 <p className="sub-meta">
                   文章：
-                  <Link href={`/posts/${comment.postSlug}`}>
-                    {postTitles.get(comment.postSlug) ?? comment.postSlug}
+                  <Link
+                    href={
+                      isEventCommentSlug(comment.postSlug)
+                        ? "/events/majsoul#comments"
+                        : `/posts/${comment.postSlug}`
+                    }
+                  >
+                    {isEventCommentSlug(comment.postSlug)
+                      ? "「文文杯」雀魂校园赛"
+                      : postTitles.get(comment.postSlug) ?? comment.postSlug}
                   </Link>{" "}
                   · {formatTime(comment.createdAt)}
                 </p>
@@ -218,8 +229,16 @@ export default async function ReviewPage({
                   <div className="sub-head">
                     <h3 className="sub-title">{comment.authorName}</h3>
                     <span className="sub-meta">
-                      <Link href={`/posts/${comment.postSlug}`}>
-                        {postTitles.get(comment.postSlug) ?? comment.postSlug}
+                      <Link
+                        href={
+                          isEventCommentSlug(comment.postSlug)
+                            ? "/events/majsoul#comments"
+                            : `/posts/${comment.postSlug}`
+                        }
+                      >
+                        {isEventCommentSlug(comment.postSlug)
+                          ? "「文文杯」雀魂校园赛"
+                          : postTitles.get(comment.postSlug) ?? comment.postSlug}
                       </Link>{" "}
                       · {formatTime(comment.createdAt)}
                     </span>
