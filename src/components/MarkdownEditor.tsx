@@ -146,9 +146,20 @@ export default function MarkdownEditor({
   }, []);
 
   useEffect(() => {
-    if (window.matchMedia("(max-width: 760px)").matches) {
-      setViewMode("edit");
+    const mq = window.matchMedia("(max-width: 760px)");
+    const syncMobileMode = (matches: boolean) => {
+      if (matches) {
+        setViewMode((prev) => (prev === "split" ? "edit" : prev));
+      }
+    };
+    syncMobileMode(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => syncMobileMode(event.matches);
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
     }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
   }, []);
 
   // 渲染 Markdown 预览（防抖）
@@ -325,273 +336,275 @@ export default function MarkdownEditor({
     <div className={rootClassName}>
       <div className="md-toolbar" role="toolbar" aria-label="Markdown 格式工具栏">
         <div className="md-toolbar-group md-toolbar-format">
-          <button
-            type="button"
-            className="md-tool-btn md-tool-text"
-            title="提升标题级别 (H↑)"
-            aria-label="提升标题级别"
-            onClick={() => runTransform((s) => adjustHeading(s, "up"))}
-          >
-            H↑
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn md-tool-text"
-            title="降低标题级别 (H↓)"
-            aria-label="降低标题级别"
-            onClick={() => runTransform((s) => adjustHeading(s, "down"))}
-          >
-            H↓
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="插入分割线"
-            aria-label="插入分割线"
-            onClick={() => runTransform((s) => insertBlock(s, "---\n"))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M2 8h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
+          <div className="md-tool-cluster">
+            <button
+              type="button"
+              className="md-tool-btn md-tool-text"
+              title="提升标题级别 (H↑)"
+              aria-label="提升标题级别"
+              onClick={() => runTransform((s) => adjustHeading(s, "up"))}
+            >
+              H↑
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn md-tool-text"
+              title="降低标题级别 (H↓)"
+              aria-label="降低标题级别"
+              onClick={() => runTransform((s) => adjustHeading(s, "down"))}
+            >
+              H↓
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="插入分割线"
+              aria-label="插入分割线"
+              onClick={() => runTransform((s) => insertBlock(s, "---\n"))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 8h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
 
-          <span className="md-tool-sep" aria-hidden="true" />
+          <div className="md-tool-cluster">
+            <button
+              type="button"
+              className="md-tool-btn md-tool-text"
+              title="粗体 (Ctrl+B)"
+              aria-label="粗体"
+              onClick={() => runTransform((s) => wrapSelection(s, "**", "**", "粗体文字"))}
+            >
+              <strong>B</strong>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn md-tool-text"
+              title="斜体 (Ctrl+I)"
+              aria-label="斜体"
+              onClick={() => runTransform((s) => wrapSelection(s, "*", "*", "斜体文字"))}
+            >
+              <em>I</em>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn md-tool-text"
+              title="删除线"
+              aria-label="删除线"
+              onClick={() => runTransform((s) => wrapSelection(s, "~~", "~~", "删除文字"))}
+            >
+              <s>S</s>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="行内代码"
+              aria-label="行内代码"
+              onClick={() => runTransform((s) => wrapSelection(s, "`", "`", "code"))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M5.8 4.5L2.3 8l3.5 3.5M10.2 4.5L13.7 8l-3.5 3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            className="md-tool-btn md-tool-text"
-            title="粗体 (Ctrl+B)"
-            aria-label="粗体"
-            onClick={() => runTransform((s) => wrapSelection(s, "**", "**", "粗体文字"))}
-          >
-            <strong>B</strong>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn md-tool-text"
-            title="斜体 (Ctrl+I)"
-            aria-label="斜体"
-            onClick={() => runTransform((s) => wrapSelection(s, "*", "*", "斜体文字"))}
-          >
-            <em>I</em>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn md-tool-text"
-            title="删除线"
-            aria-label="删除线"
-            onClick={() => runTransform((s) => wrapSelection(s, "~~", "~~", "删除文字"))}
-          >
-            <s>S</s>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="行内代码"
-            aria-label="行内代码"
-            onClick={() => runTransform((s) => wrapSelection(s, "`", "`", "code"))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M5.8 4.5L2.3 8l3.5 3.5M10.2 4.5L13.7 8l-3.5 3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          <div className="md-tool-cluster">
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="插入链接 (Ctrl+K)"
+              aria-label="插入链接"
+              onClick={() => runTransform((s) => wrapSelection(s, "[", "](https://)", "链接文字"))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M6.8 9.2a3.2 3.2 0 0 0 4.5 0l2-2a3.2 3.2 0 0 0-4.5-4.5L7.6 3.9M9.2 6.8a3.2 3.2 0 0 0-4.5 0l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.2-1.2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="插入图片"
+              aria-label="插入图片"
+              onClick={() => runTransform((s) => wrapSelection(s, "![", "](https://)", "图片描述"))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="2"
+                  y="3"
+                  width="12"
+                  height="10"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <circle cx="5.5" cy="6.2" r="1" fill="currentColor" />
+                <path
+                  d="M3 11.5l3.2-3.2 2.4 2.2 2.1-1.9 2.3 2.9"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="插入代码块"
+              aria-label="插入代码块"
+              onClick={() => runTransform((s) => insertBlock(s, "```\n代码内容\n```", 4, 4))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="1.8"
+                  y="2.5"
+                  width="12.4"
+                  height="11"
+                  rx="1.6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.35"
+                />
+                <path
+                  d="M5.6 6.2L3.9 8l1.7 1.8M10.4 6.2L12.1 8l-1.7 1.8M8.7 5.5l-1.4 5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="插入表格"
+              aria-label="插入表格"
+              onClick={() =>
+                runTransform((s) =>
+                  insertBlock(s, "| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |", 2, 3),
+                )
+              }
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="2"
+                  y="3"
+                  width="12"
+                  height="10"
+                  rx="1.2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <path d="M2 6.5h12M2 9.8h12M8 6.5V13" stroke="currentColor" strokeWidth="1.2" />
+              </svg>
+            </button>
+          </div>
 
-          <span className="md-tool-sep" aria-hidden="true" />
-
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="插入链接 (Ctrl+K)"
-            aria-label="插入链接"
-            onClick={() => runTransform((s) => wrapSelection(s, "[", "](https://)", "链接文字"))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M6.8 9.2a3.2 3.2 0 0 0 4.5 0l2-2a3.2 3.2 0 0 0-4.5-4.5L7.6 3.9M9.2 6.8a3.2 3.2 0 0 0-4.5 0l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.2-1.2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="插入图片"
-            aria-label="插入图片"
-            onClick={() => runTransform((s) => wrapSelection(s, "![", "](https://)", "图片描述"))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect
-                x="2"
-                y="3"
-                width="12"
-                height="10"
-                rx="1.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-              <circle cx="5.5" cy="6.2" r="1" fill="currentColor" />
-              <path
-                d="M3 11.5l3.2-3.2 2.4 2.2 2.1-1.9 2.3 2.9"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="插入代码块"
-            aria-label="插入代码块"
-            onClick={() => runTransform((s) => insertBlock(s, "```\n代码内容\n```", 4, 4))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect
-                x="1.8"
-                y="2.5"
-                width="12.4"
-                height="11"
-                rx="1.6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.35"
-              />
-              <path
-                d="M5.6 6.2L3.9 8l1.7 1.8M10.4 6.2L12.1 8l-1.7 1.8M8.7 5.5l-1.4 5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="插入表格"
-            aria-label="插入表格"
-            onClick={() =>
-              runTransform((s) =>
-                insertBlock(s, "| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |", 2, 3),
-              )
-            }
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect
-                x="2"
-                y="3"
-                width="12"
-                height="10"
-                rx="1.2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-              <path d="M2 6.5h12M2 9.8h12M8 6.5V13" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          </button>
-
-          <span className="md-tool-sep" aria-hidden="true" />
-
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="引用"
-            aria-label="引用"
-            onClick={() => runTransform((s) => toggleLinePrefix(s, "> "))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M4.2 6.5H6.8V11H3.5V7.8c0-2 1-3.3 2.8-3.8l.4 1.1c-1 .4-1.5 1-1.6 1.4zm6 0h2.6V11H9.5V7.8c0-2 1-3.3 2.8-3.8l.4 1.1c-1 .4-1.5 1-1.6 1.4z"
-                fill="currentColor"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="无序列表"
-            aria-label="无序列表"
-            onClick={() => runTransform((s) => toggleLinePrefix(s, "- "))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="3.2" cy="4.5" r="1" fill="currentColor" />
-              <circle cx="3.2" cy="8" r="1" fill="currentColor" />
-              <circle cx="3.2" cy="11.5" r="1" fill="currentColor" />
-              <path
-                d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="有序列表"
-            aria-label="有序列表"
-            onClick={() => runTransform((s) => toggleLinePrefix(s, "ordered"))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2.5 3.8h1v2.4M2.4 7.6c.4-.3 1.2-.3 1.2.4 0 .5-.7.9-1.2 1.4h1.3M2.4 11.2c.5-.2 1.2-.1 1.2.4 0 .3-.4.5-.7.5.4.1.7.3.7.7 0 .5-.7.7-1.2.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.15"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M6.2 4.5h7.3M6.2 8h7.3M6.2 11.5h7.3"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="md-tool-btn"
-            title="任务列表"
-            aria-label="任务列表"
-            onClick={() => runTransform((s) => toggleLinePrefix(s, "- [ ] "))}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect
-                x="2.2"
-                y="3.2"
-                width="3.6"
-                height="3.6"
-                rx="0.7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-              />
-              <path
-                d="M2.7 11l1.1 1.1 2-2.2M7.5 5h6M7.5 11h6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          <div className="md-tool-cluster">
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="引用"
+              aria-label="引用"
+              onClick={() => runTransform((s) => toggleLinePrefix(s, "> "))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M4.2 6.5H6.8V11H3.5V7.8c0-2 1-3.3 2.8-3.8l.4 1.1c-1 .4-1.5 1-1.6 1.4zm6 0h2.6V11H9.5V7.8c0-2 1-3.3 2.8-3.8l.4 1.1c-1 .4-1.5 1-1.6 1.4z"
+                  fill="currentColor"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="无序列表"
+              aria-label="无序列表"
+              onClick={() => runTransform((s) => toggleLinePrefix(s, "- "))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="3.2" cy="4.5" r="1" fill="currentColor" />
+                <circle cx="3.2" cy="8" r="1" fill="currentColor" />
+                <circle cx="3.2" cy="11.5" r="1" fill="currentColor" />
+                <path
+                  d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="有序列表"
+              aria-label="有序列表"
+              onClick={() => runTransform((s) => toggleLinePrefix(s, "ordered"))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M2.5 3.8h1v2.4M2.4 7.6c.4-.3 1.2-.3 1.2.4 0 .5-.7.9-1.2 1.4h1.3M2.4 11.2c.5-.2 1.2-.1 1.2.4 0 .3-.4.5-.7.5.4.1.7.3.7.7 0 .5-.7.7-1.2.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.15"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M6.2 4.5h7.3M6.2 8h7.3M6.2 11.5h7.3"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="md-tool-btn"
+              title="任务列表"
+              aria-label="任务列表"
+              onClick={() => runTransform((s) => toggleLinePrefix(s, "- [ ] "))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="2.2"
+                  y="3.2"
+                  width="3.6"
+                  height="3.6"
+                  rx="0.7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                />
+                <path
+                  d="M2.7 11l1.1 1.1 2-2.2M7.5 5h6M7.5 11h6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div className="md-toolbar-group md-toolbar-right">

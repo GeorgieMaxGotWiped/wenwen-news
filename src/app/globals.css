@@ -1989,6 +1989,29 @@ a {
   display: none;
 }
 
+.md-tool-cluster {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 1px;
+}
+
+.md-tool-cluster + .md-tool-cluster {
+  position: relative;
+  margin-left: 7px;
+}
+
+.md-tool-cluster + .md-tool-cluster::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  transform: translateY(-50%);
+  background: var(--line-strong);
+}
+
 .md-toolbar-right {
   flex: 0 0 auto;
   margin-left: auto;
@@ -2296,12 +2319,26 @@ a {
 
   .md-toolbar-format {
     width: 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
     padding: 6px 8px;
+    gap: 4px 12px;
+  }
+
+  .md-tool-cluster {
     gap: 2px;
   }
 
+  .md-tool-cluster + .md-tool-cluster {
+    margin-left: 0;
+  }
+
+  .md-tool-cluster + .md-tool-cluster::before {
+    display: none;
+  }
+
   .md-toolbar-format .md-tool-btn {
-    min-width: 30px;
+    min-width: 32px;
     height: 30px;
     padding: 0 5px;
   }
@@ -2335,10 +2372,24 @@ a {
   }
 }
 
+@media (max-width: 360px) {
+  .md-toolbar-format {
+    gap: 4px 8px;
+  }
+
+  .md-toolbar-format .md-tool-btn {
+    min-width: 29px;
+    height: 29px;
+    padding: 0 4px;
+  }
+}
+
 @media (max-width: 760px) {
-  .md-workspace {
+  .md-workspace,
+  .md-editor-compact .md-workspace {
     grid-template-columns: 1fr;
     height: auto;
+    min-height: 0;
   }
 
   .md-edit-pane {
@@ -2368,6 +2419,7 @@ a {
     flex: 1;
     height: auto;
     min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
   }
 
   .md-editor-fullscreen .md-edit-pane,
