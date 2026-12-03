@@ -4284,6 +4284,35 @@ a {
   border-top: 1px dashed var(--line);
 }
 
+.ms-sync-guide {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(90, 200, 182, 0.08);
+  border: 1px solid rgba(90, 200, 182, 0.25);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ms-sync-guide strong {
+  color: var(--accent);
+}
+
+.ms-sync-guide ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.ms-sync-guide code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--warn);
+}
+
 @media (max-width: 640px) {
   .events-grid,
   .ms-portal-grid {

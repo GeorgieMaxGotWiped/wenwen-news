@@ -23,7 +23,7 @@ import {
 import {
   importParsedRecords,
   parseTournamentPayload,
-  runRemoteMajsoulSync,
+  runMajsoulSync,
 } from "@/lib/majsoul-sync";
 import {
   isEventStatus,
@@ -370,6 +370,13 @@ export async function updateMajsoulSyncConfigAction(formData: FormData): Promise
   if (!user || !isAdminEmail(user.email)) redirect("/");
 
   const autoSyncEnabled = formData.get("autoSyncEnabled") === "on";
+  const contestUniqueId = asString(formData.get("contestUniqueId")).trim().slice(0, 16);
+  const contestSeasonId = asString(formData.get("contestSeasonId")).trim().slice(0, 16);
+  const contestApiHost = asString(formData.get("contestApiHost")).trim().slice(0, 200);
+  const contestDashboardUrl = asString(formData.get("contestDashboardUrl")).trim().slice(0, 300);
+  const newToken = asString(formData.get("contestDashboardToken")).trim().slice(0, 512);
+  const clearToken = formData.get("clearContestToken") === "on";
+
   const syncSourceUrl = asString(formData.get("syncSourceUrl")).trim().slice(0, 500);
   const syncAuthHeader = asString(formData.get("syncAuthHeader")).trim().slice(0, 300);
   const intervalRaw = Number(asString(formData.get("syncIntervalMinutes")));
@@ -382,6 +389,11 @@ export async function updateMajsoulSyncConfigAction(formData: FormData): Promise
 
   await saveMajsoulConfig({
     autoSyncEnabled,
+    ...(contestUniqueId && /^\d{1,16}$/.test(contestUniqueId) ? { contestUniqueId } : {}),
+    contestSeasonId: /^\d{0,16}$/.test(contestSeasonId) ? contestSeasonId : "",
+    ...(contestApiHost && /^https?:\/\//i.test(contestApiHost) ? { contestApiHost } : {}),
+    ...(contestDashboardUrl && /^https?:\/\//i.test(contestDashboardUrl) ? { contestDashboardUrl } : {}),
+    ...(clearToken ? { contestDashboardToken: "" } : newToken ? { contestDashboardToken: newToken } : {}),
     syncSourceUrl: syncSourceUrl && /^https?:\/\//i.test(syncSourceUrl) ? syncSourceUrl : "",
     syncAuthHeader,
     syncIntervalMinutes,
@@ -397,7 +409,7 @@ export async function adminRunRemoteSyncAction(): Promise<void> {
   const user = await getActiveUser();
   if (!user || !isAdminEmail(user.email)) redirect("/");
 
-  const res = await runRemoteMajsoulSync("manual");
+  const res = await runMajsoulSync("manual");
   revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   if (!res.ok) {

@@ -399,34 +399,100 @@ export default async function MajsoulReviewPage({
         </div>
       </section>
 
-      {/* 3.5 大会室自动化同步与文件导入 */}
+      {/* 3.5 官方雀魂大会室直连与自动化同步 */}
       <section className="ms-admin-section">
-        <h2 className="review-heading">大会室数据自动化导入（去重入库）</h2>
+        <h2 className="review-heading">官方大会室数据自动化导入（去重入库）</h2>
         <div className="ms-register-grid">
           <form action={updateMajsoulSyncConfigAction} className="ms-card ms-form">
-            <p className="ms-card-title">定时拉取数据源 & Webhook 推送配置</p>
-            <label className="field">
-              <span className="label">远程赛事 JSON / CSV 拉取地址（选填）</span>
-              <input
-                className="input ms-mono"
-                type="url"
-                name="syncSourceUrl"
-                defaultValue={config.syncSourceUrl}
-                placeholder="https://your-relay.example.com/contest.json"
-              />
-            </label>
+            <div className="ms-overview-card-head" style={{ marginBottom: 0 }}>
+              <p className="ms-card-title" style={{ marginBottom: 0 }}>
+                直连雀魂赛事管理后台
+              </p>
+              <a
+                className="ms-link"
+                href={config.contestDashboardUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                打开官方后台 ↗
+              </a>
+            </div>
+            <p className="sub-meta">
+              当前对接赛事码 <strong className="ms-mono">{config.lobbyCode}</strong> · 后台 ID{" "}
+              <strong className="ms-mono">{config.contestUniqueId}</strong>
+              {config.contestDashboardToken || process.env.MAJSOUL_CONTEST_TOKEN ? (
+                <>
+                  {" · "}
+                  <span className="chip chip-approved">已配置 Token ✓</span>
+                </>
+              ) : (
+                <>
+                  {" · "}
+                  <span className="chip chip-pending">待填入 dhs-token</span>
+                </>
+              )}
+            </p>
+
             <div className="field-row">
               <label className="field">
-                <span className="label">拉取鉴权 Header（选填）</span>
+                <span className="label">官方赛事 Unique ID *</span>
                 <input
                   className="input ms-mono"
-                  name="syncAuthHeader"
-                  defaultValue={config.syncAuthHeader}
-                  placeholder="Bearer xxx"
+                  name="contestUniqueId"
+                  defaultValue={config.contestUniqueId}
+                  required
+                  pattern="\d{1,16}"
                 />
               </label>
               <label className="field">
-                <span className="label">自动拉取间隔（分钟）</span>
+                <span className="label">指定赛季 ID（留空自动抓最新赛季）</span>
+                <input
+                  className="input ms-mono"
+                  name="contestSeasonId"
+                  defaultValue={config.contestSeasonId}
+                  pattern="\d{0,16}"
+                  placeholder="留空自动识别"
+                />
+              </label>
+            </div>
+
+            <label className="field">
+              <span className="label">
+                雀魂赛事后台 <code>dhs-token</code>（留空则保留当前已存密钥）
+              </span>
+              <input
+                className="input ms-mono"
+                type="password"
+                name="contestDashboardToken"
+                autoComplete="off"
+                placeholder={
+                  config.contestDashboardToken
+                    ? "•••••••• 已保存（如需更新请重新粘贴）"
+                    : "在官方后台控制台运行 copy(localStorage.getItem('dhs-token')) 获取"
+                }
+              />
+            </label>
+
+            {config.contestDashboardToken ? (
+              <label className="ms-checkbox">
+                <input type="checkbox" name="clearContestToken" />
+                <span>清空已保存的 Token</span>
+              </label>
+            ) : null}
+
+            <div className="field-row">
+              <label className="field">
+                <span className="label">默认对局模式</span>
+                <select className="select" name="syncDefaultMode" defaultValue={config.syncDefaultMode}>
+                  {(Object.keys(MATCH_MODE_LABELS) as MajsoulMatchMode[]).map((k) => (
+                    <option key={k} value={k}>
+                      {MATCH_MODE_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="label">自动同步间隔（分钟）</span>
                 <input
                   className="input ms-mono"
                   type="number"
@@ -437,27 +503,60 @@ export default async function MajsoulReviewPage({
                 />
               </label>
             </div>
-            <label className="field">
-              <span className="label">默认对局模式</span>
-              <select className="select" name="syncDefaultMode" defaultValue={config.syncDefaultMode}>
-                {(Object.keys(MATCH_MODE_LABELS) as MajsoulMatchMode[]).map((k) => (
-                  <option key={k} value={k}>
-                    {MATCH_MODE_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
+
             <label className="ms-checkbox">
               <input type="checkbox" name="autoSyncEnabled" defaultChecked={config.autoSyncEnabled} />
-              <span>访问积分榜时若超过间隔自动从数据源同步</span>
+              <span>访问积分榜时若超过间隔自动从雀魂后台增量同步</span>
             </label>
 
-            <div className="ms-sync-secret-box">
-              <span className="label">Webhook 推送接口与密钥（供脚本 / Cron 自动推送）</span>
-              <code className="ms-code-block">
-                POST /api/events/majsoul/sync · Bearer {config.syncWebhookSecret}
-              </code>
-            </div>
+            <details className="preview-toggle">
+              <summary>高级设置：接口网关 / 自定义远程源 / Webhook 密钥</summary>
+              <div className="ms-form" style={{ marginTop: 10 }}>
+                <label className="field">
+                  <span className="label">官方后台 API Host</span>
+                  <input
+                    className="input ms-mono"
+                    type="url"
+                    name="contestApiHost"
+                    defaultValue={config.contestApiHost}
+                  />
+                </label>
+                <label className="field">
+                  <span className="label">官方后台页面链接</span>
+                  <input
+                    className="input ms-mono"
+                    type="url"
+                    name="contestDashboardUrl"
+                    defaultValue={config.contestDashboardUrl}
+                  />
+                </label>
+                <label className="field">
+                  <span className="label">备用远程 JSON / CSV 拉取地址（选填）</span>
+                  <input
+                    className="input ms-mono"
+                    type="url"
+                    name="syncSourceUrl"
+                    defaultValue={config.syncSourceUrl}
+                    placeholder="https://your-relay.example.com/contest.json"
+                  />
+                </label>
+                <label className="field">
+                  <span className="label">备用拉取鉴权 Header（选填）</span>
+                  <input
+                    className="input ms-mono"
+                    name="syncAuthHeader"
+                    defaultValue={config.syncAuthHeader}
+                    placeholder="Bearer xxx"
+                  />
+                </label>
+                <div className="ms-sync-secret-box">
+                  <span className="label">Webhook 推送接口与密钥</span>
+                  <code className="ms-code-block">
+                    POST /api/events/majsoul/sync · Bearer {config.syncWebhookSecret}
+                  </code>
+                </div>
+              </div>
+            </details>
 
             <div className="ms-inline-actions">
               <button className="btn btn-primary btn-sm" type="submit">
@@ -469,58 +568,84 @@ export default async function MajsoulReviewPage({
                 name="regenSecret"
                 value="1"
               >
-                重置同步密钥
+                重置 Webhook 密钥
               </button>
             </div>
           </form>
 
           <div className="ms-card ms-form">
-            <p className="ms-card-title">一键同步 & 官方文件直传导入</p>
-            <p className="sub-meta">
-              支持直接上传从雀魂赛事管理后台（tournament.mahjongsoul.com）导出的 <code>.csv</code>{" "}
-              或 <code>.json</code> 文件，系统按牌谱 UUID 自动去重并匹配已报名选手。
-            </p>
-            <form action={adminUploadSyncFileAction} className="ms-form">
-              <label className="field">
-                <span className="label">选择导出的 .csv / .json 文件</span>
-                <input
-                  className="input ms-file-input"
-                  type="file"
-                  name="syncFile"
-                  accept=".csv,.tsv,.json,text/csv,application/json"
-                  required
-                />
-              </label>
-              <label className="field">
-                <span className="label">缺省对局模式</span>
-                <select className="select" name="defaultMode" defaultValue={config.syncDefaultMode}>
-                  {(Object.keys(MATCH_MODE_LABELS) as MajsoulMatchMode[]).map((k) => (
-                    <option key={k} value={k}>
-                      {MATCH_MODE_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="btn btn-primary btn-sm" type="submit">
-                上传并自动解析入榜
+            <p className="ms-card-title">立即同步 & 官方 CSV 文件直传</p>
+            <div className="ms-sync-guide">
+              <strong>3 秒获取直连 Token：</strong>
+              <ol>
+                <li>
+                  登录并打开{" "}
+                  <a className="ms-link" href={config.contestDashboardUrl} target="_blank" rel="noreferrer">
+                    雀魂赛事管理后台
+                  </a>
+                  。
+                </li>
+                <li>
+                  按 <code>F12</code> 打开控制台运行{" "}
+                  <code>copy(localStorage.getItem(&apos;dhs-token&apos;))</code>，粘贴到左侧保存即可直连。
+                </li>
+              </ol>
+            </div>
+
+            <form action={adminRunRemoteSyncAction}>
+              <button
+                className="btn btn-primary btn-sm"
+                type="submit"
+                disabled={
+                  !(
+                    config.contestDashboardToken ||
+                    process.env.MAJSOUL_CONTEST_TOKEN ||
+                    config.syncSourceUrl
+                  )
+                }
+              >
+                立即从雀魂后台同步战绩
               </button>
             </form>
 
+            {config.lastSyncAt ? (
+              <p className="sub-meta">
+                最近同步：{formatTime(config.lastSyncAt)} · {config.lastSyncSummary}
+              </p>
+            ) : null}
+
             <div className="ms-sync-divider">
-              <form action={adminRunRemoteSyncAction}>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  type="submit"
-                  disabled={!config.syncSourceUrl}
-                >
-                  立即从远程 URL 拉取一次
+              <p className="ms-card-title" style={{ fontSize: 14 }}>
+                或直接上传官方导出的 17 列 CSV / JSON
+              </p>
+              <p className="sub-meta">
+                自动识别官方导出的 <code>[区服][UID]昵称</code>、分数、终局点数、牌谱链接并按 UUID 自动去重。
+              </p>
+              <form action={adminUploadSyncFileAction} className="ms-form">
+                <label className="field">
+                  <span className="label">选择导出的 .csv / .json 文件</span>
+                  <input
+                    className="input ms-file-input"
+                    type="file"
+                    name="syncFile"
+                    accept=".csv,.tsv,.json,text/csv,application/json"
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span className="label">缺省对局模式</span>
+                  <select className="select" name="defaultMode" defaultValue={config.syncDefaultMode}>
+                    {(Object.keys(MATCH_MODE_LABELS) as MajsoulMatchMode[]).map((k) => (
+                      <option key={k} value={k}>
+                        {MATCH_MODE_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn btn-ghost btn-sm" type="submit">
+                  上传并自动解析入榜
                 </button>
               </form>
-              {config.lastSyncAt ? (
-                <p className="sub-meta" style={{ marginTop: 8 }}>
-                  最近同步：{formatTime(config.lastSyncAt)} · {config.lastSyncSummary}
-                </p>
-              ) : null}
             </div>
           </div>
         </div>

@@ -35,6 +35,11 @@ export type MajsoulConfig = {
   syncIntervalMinutes: number;
   syncDefaultMode: MajsoulMatchMode;
   syncWebhookSecret: string;
+  contestUniqueId: string;
+  contestSeasonId: string;
+  contestApiHost: string;
+  contestDashboardUrl: string;
+  contestDashboardToken: string;
   lastSyncAt: string | null;
   lastSyncSummary: string | null;
 };

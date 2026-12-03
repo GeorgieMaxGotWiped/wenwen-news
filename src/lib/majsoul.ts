@@ -28,20 +28,25 @@ export const DEFAULT_MAJSOUL_CONFIG: MajsoulConfig = {
   title: "第一届「文文杯」泰中雀魂校园赛",
   subtitle: "文文。新闻特约 · 雀魂大会室自由积分赛",
   status: "ongoing",
-  lobbyCode: "682914",
+  lobbyCode: "811391",
   lobbyName: "文文。新闻泰中大会室",
   scheduleText: "每周五晚 19:00–22:30 & 周末全天自由匹配",
   rankingRule: "best5",
   announcement:
-    "大会室已开放！报名绑定雀魂 ID 后即可输入赛事码自由匹配；欢迎投稿役满与名场面牌谱，参与「文文何切」每日讨论。",
+    "大会室已开放！报名绑定雀魂 ID 后即可输入赛事码 811391 自由匹配；欢迎投稿役满与名场面牌谱，参与「文文何切」每日讨论。",
   showHomeBanner: true,
   relatedPostSlugs: [],
-  autoSyncEnabled: false,
+  autoSyncEnabled: true,
   syncSourceUrl: "",
   syncAuthHeader: "",
   syncIntervalMinutes: 15,
   syncDefaultMode: "4p_hanchan",
   syncWebhookSecret: "",
+  contestUniqueId: "29700478",
+  contestSeasonId: "",
+  contestApiHost: "https://contest-gate-202411.maj-soul.com",
+  contestDashboardUrl: "https://www.maj-soul.com/contest-dashboard/#/contest/29700478",
+  contestDashboardToken: "",
   lastSyncAt: null,
   lastSyncSummary: null,
 };
@@ -109,6 +114,27 @@ function sanitizeConfig(raw: Partial<MajsoulConfig>): MajsoulConfig {
         : "4p_hanchan",
     syncWebhookSecret:
       typeof raw.syncWebhookSecret === "string" ? raw.syncWebhookSecret.trim().slice(0, 128) : "",
+    contestUniqueId:
+      typeof raw.contestUniqueId === "string" && /^\d{1,16}$/.test(raw.contestUniqueId.trim())
+        ? raw.contestUniqueId.trim()
+        : DEFAULT_MAJSOUL_CONFIG.contestUniqueId,
+    contestSeasonId:
+      typeof raw.contestSeasonId === "string" && /^\d{0,16}$/.test(raw.contestSeasonId.trim())
+        ? raw.contestSeasonId.trim()
+        : "",
+    contestApiHost:
+      typeof raw.contestApiHost === "string" && /^https?:\/\//i.test(raw.contestApiHost.trim())
+        ? raw.contestApiHost.trim().replace(/\/+$/, "").slice(0, 200)
+        : DEFAULT_MAJSOUL_CONFIG.contestApiHost,
+    contestDashboardUrl:
+      typeof raw.contestDashboardUrl === "string" &&
+      /^https?:\/\//i.test(raw.contestDashboardUrl.trim())
+        ? raw.contestDashboardUrl.trim().slice(0, 300)
+        : DEFAULT_MAJSOUL_CONFIG.contestDashboardUrl,
+    contestDashboardToken:
+      typeof raw.contestDashboardToken === "string"
+        ? raw.contestDashboardToken.trim().slice(0, 512)
+        : "",
     lastSyncAt: typeof raw.lastSyncAt === "string" && raw.lastSyncAt ? raw.lastSyncAt : null,
     lastSyncSummary:
       typeof raw.lastSyncSummary === "string" && raw.lastSyncSummary
@@ -905,8 +931,24 @@ export async function getMajsoulSummary() {
   ]);
 
   const statsRow = recordStatsRes.rows[0] ?? {};
+  const publicConfig = {
+    season: config.season,
+    title: config.title,
+    subtitle: config.subtitle,
+    status: config.status,
+    lobbyCode: config.lobbyCode,
+    lobbyName: config.lobbyName,
+    scheduleText: config.scheduleText,
+    rankingRule: config.rankingRule,
+    announcement: config.announcement,
+    showHomeBanner: config.showHomeBanner,
+    relatedPostSlugs: config.relatedPostSlugs,
+    contestDashboardUrl: config.contestDashboardUrl,
+    lastSyncAt: config.lastSyncAt,
+    lastSyncSummary: config.lastSyncSummary,
+  };
   return {
-    config,
+    config: publicConfig,
     registeredCount: Number(regCountRes.rows[0]?.cnt) || 0,
     approvedMatchesCount: Number(statsRow.total_matches) || 0,
     yakumanCount: Number(statsRow.yakuman_cnt) || 0,
