@@ -60,7 +60,7 @@ export default async function ProfilePage() {
         ) : (
           <p className="ms-muted">
             尚未报名本赛季 ·{" "}
-            <Link className="ms-link" href="/events/majsoul#register">
+            <Link className="ms-link" href="/events/majsoul/register">
               去报名参赛 →
             </Link>
           </p>
@@ -70,7 +70,7 @@ export default async function ProfilePage() {
       <p className="profile-links">
         <Link href="/my">我的投稿</Link>
         <Link href="/submit">写新投稿</Link>
-        <Link href="/events/majsoul">雀魂活动</Link>
+        <Link href="/events">活动广场</Link>
       </p>
     </div>
   );

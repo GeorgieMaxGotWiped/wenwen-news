@@ -11,7 +11,7 @@ const NAV = [
     label: category.name,
     match: `/sections/${category.slug}`,
   })),
-  { href: "/events/majsoul", label: "活动", match: "/events" },
+  { href: "/events", label: "活动", match: "/events" },
 ];
 
 export default function SectionNav() {

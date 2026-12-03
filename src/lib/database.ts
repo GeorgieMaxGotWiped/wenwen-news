@@ -109,6 +109,7 @@ const schema = [
     source TEXT NOT NULL DEFAULT 'player',
     status TEXT NOT NULL DEFAULT 'pending',
     review_note TEXT,
+    external_key TEXT,
     created_at TEXT NOT NULL,
     reviewed_at TEXT
   )`,
@@ -146,6 +147,35 @@ const schema = [
   )`,
   `CREATE INDEX IF NOT EXISTS user_badges_user_idx
     ON user_badges (user_id, granted_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS site_events (
+    slug TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    subtitle TEXT,
+    summary TEXT,
+    cover_url TEXT,
+    href TEXT NOT NULL,
+    category_label TEXT NOT NULL DEFAULT '校园活动',
+    status_label TEXT NOT NULL DEFAULT '进行中',
+    schedule_text TEXT,
+    published INTEGER NOT NULL DEFAULT 1,
+    featured INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS majsoul_sync_logs (
+    id TEXT PRIMARY KEY,
+    season TEXT NOT NULL,
+    trigger_type TEXT NOT NULL,
+    source_label TEXT NOT NULL,
+    status TEXT NOT NULL,
+    imported_count INTEGER NOT NULL DEFAULT 0,
+    skipped_count INTEGER NOT NULL DEFAULT 0,
+    message TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS majsoul_sync_logs_season_idx
+    ON majsoul_sync_logs (season, created_at DESC)`,
 ];
 
 const globalDatabase = globalThis as typeof globalThis & {
@@ -171,8 +201,10 @@ function databaseConfig(): { url: string; authToken?: string } {
 async function ensureColumns(client: Client): Promise<void> {
   const userInfo = await client.execute("PRAGMA table_info(users)");
   const commentInfo = await client.execute("PRAGMA table_info(comments)");
+  const recordInfo = await client.execute("PRAGMA table_info(majsoul_records)");
   const userCols = new Set(userInfo.rows.map((row) => String(row.name)));
   const commentCols = new Set(commentInfo.rows.map((row) => String(row.name)));
+  const recordCols = new Set(recordInfo.rows.map((row) => String(row.name)));
   const statements = [];
 
   if (!userCols.has("banned_at")) {
@@ -190,8 +222,14 @@ async function ensureColumns(client: Client): Promise<void> {
   if (!commentCols.has("reply_to_name")) {
     statements.push("ALTER TABLE comments ADD COLUMN reply_to_name TEXT");
   }
+  if (!recordCols.has("external_key")) {
+    statements.push("ALTER TABLE majsoul_records ADD COLUMN external_key TEXT");
+  }
   statements.push(
     "CREATE INDEX IF NOT EXISTS comments_status_created_idx ON comments (status, created_at DESC)",
+  );
+  statements.push(
+    "CREATE UNIQUE INDEX IF NOT EXISTS majsoul_records_season_ext_idx ON majsoul_records (season, external_key) WHERE external_key IS NOT NULL",
   );
   await client.batch(statements, "write");
 }

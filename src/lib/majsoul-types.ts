@@ -29,6 +29,26 @@ export type MajsoulConfig = {
   announcement: string;
   showHomeBanner: boolean;
   relatedPostSlugs: string[];
+  autoSyncEnabled: boolean;
+  syncSourceUrl: string;
+  syncAuthHeader: string;
+  syncIntervalMinutes: number;
+  syncDefaultMode: MajsoulMatchMode;
+  syncWebhookSecret: string;
+  lastSyncAt: string | null;
+  lastSyncSummary: string | null;
+};
+
+export type MajsoulSyncLog = {
+  id: string;
+  season: string;
+  triggerType: string;
+  sourceLabel: string;
+  status: "ok" | "error";
+  importedCount: number;
+  skippedCount: number;
+  message?: string;
+  createdAt: string;
 };
 
 export type MajsoulRegistration = {

@@ -36,9 +36,18 @@ export const DEFAULT_MAJSOUL_CONFIG: MajsoulConfig = {
     "大会室已开放！报名绑定雀魂 ID 后即可输入赛事码自由匹配；欢迎投稿役满与名场面牌谱，参与「文文何切」每日讨论。",
   showHomeBanner: true,
   relatedPostSlugs: [],
+  autoSyncEnabled: false,
+  syncSourceUrl: "",
+  syncAuthHeader: "",
+  syncIntervalMinutes: 15,
+  syncDefaultMode: "4p_hanchan",
+  syncWebhookSecret: "",
+  lastSyncAt: null,
+  lastSyncSummary: null,
 };
 
 function sanitizeConfig(raw: Partial<MajsoulConfig>): MajsoulConfig {
+  const interval = Number(raw.syncIntervalMinutes);
   return {
     season:
       typeof raw.season === "string" && /^[a-z0-9_-]{1,24}$/i.test(raw.season.trim())
@@ -86,6 +95,25 @@ function sanitizeConfig(raw: Partial<MajsoulConfig>): MajsoulConfig {
           .filter(Boolean)
           .slice(0, 10)
       : [],
+    autoSyncEnabled: Boolean(raw.autoSyncEnabled),
+    syncSourceUrl:
+      typeof raw.syncSourceUrl === "string" ? raw.syncSourceUrl.trim().slice(0, 500) : "",
+    syncAuthHeader:
+      typeof raw.syncAuthHeader === "string" ? raw.syncAuthHeader.trim().slice(0, 300) : "",
+    syncIntervalMinutes: Number.isFinite(interval)
+      ? Math.max(5, Math.min(1440, Math.round(interval)))
+      : 15,
+    syncDefaultMode:
+      typeof raw.syncDefaultMode === "string" && isMatchMode(raw.syncDefaultMode)
+        ? raw.syncDefaultMode
+        : "4p_hanchan",
+    syncWebhookSecret:
+      typeof raw.syncWebhookSecret === "string" ? raw.syncWebhookSecret.trim().slice(0, 128) : "",
+    lastSyncAt: typeof raw.lastSyncAt === "string" && raw.lastSyncAt ? raw.lastSyncAt : null,
+    lastSyncSummary:
+      typeof raw.lastSyncSummary === "string" && raw.lastSyncSummary
+        ? raw.lastSyncSummary.slice(0, 200)
+        : null,
   };
 }
 
@@ -96,13 +124,26 @@ export async function getMajsoulConfig(): Promise<MajsoulConfig> {
     args: [CONFIG_KEY],
   });
   const raw = result.rows[0]?.value;
-  if (typeof raw !== "string" || !raw) return DEFAULT_MAJSOUL_CONFIG;
-  try {
-    const parsed = JSON.parse(raw) as Partial<MajsoulConfig>;
-    return sanitizeConfig(parsed);
-  } catch {
-    return DEFAULT_MAJSOUL_CONFIG;
+  let config: MajsoulConfig;
+  if (typeof raw !== "string" || !raw) {
+    config = { ...DEFAULT_MAJSOUL_CONFIG };
+  } else {
+    try {
+      config = sanitizeConfig(JSON.parse(raw) as Partial<MajsoulConfig>);
+    } catch {
+      config = { ...DEFAULT_MAJSOUL_CONFIG };
+    }
   }
+  if (!config.syncWebhookSecret) {
+    config = { ...config, syncWebhookSecret: randomBytes(18).toString("hex") };
+    await db.execute({
+      sql: `INSERT INTO site_config (key, value, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      args: [CONFIG_KEY, JSON.stringify(config), new Date().toISOString()],
+    });
+  }
+  return config;
 }
 
 export async function saveMajsoulConfig(next: Partial<MajsoulConfig>): Promise<MajsoulConfig> {

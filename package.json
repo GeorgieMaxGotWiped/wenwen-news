@@ -22,7 +22,8 @@
     "db:migrate": "node scripts/migrate-store-to-db.mjs",
     "media:migrate": "node scripts/migrate-media-to-blob.mjs",
     "assets": "node scripts/optimize-assets.mjs",
-    "vendor:cms": "node scripts/vendor-cms.mjs"
+    "vendor:cms": "node scripts/vendor-cms.mjs",
+    "vendor:tiles": "node scripts/vendor-majsoul-tiles.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

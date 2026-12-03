@@ -1,12 +1,12 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { banMessage, getActiveUser, getSessionState, isAdminEmail } from "@/lib/auth";
 import { grantUserBadge, revokeUserBadge } from "@/lib/badges";
+import { syncMajsoulSiteEvent } from "@/lib/events";
 import {
-  bulkImportLobbyRecords,
   createMatchRecord,
   createWwydPuzzle,
   deleteMatchRecord,
@@ -20,6 +20,11 @@ import {
   upsertRegistration,
   withdrawRegistration,
 } from "@/lib/majsoul";
+import {
+  importParsedRecords,
+  parseTournamentPayload,
+  runRemoteMajsoulSync,
+} from "@/lib/majsoul-sync";
 import {
   isEventStatus,
   isMatchMode,
@@ -227,7 +232,7 @@ export async function updateMajsoulConfigAction(formData: FormData): Promise<voi
     .map((s) => s.trim())
     .filter(Boolean);
 
-  await saveMajsoulConfig({
+  const saved = await saveMajsoulConfig({
     season: season || undefined,
     title: title || undefined,
     subtitle: subtitle || undefined,
@@ -240,9 +245,11 @@ export async function updateMajsoulConfigAction(formData: FormData): Promise<voi
     showHomeBanner,
     relatedPostSlugs: relatedSlugs,
   });
+  await syncMajsoulSiteEvent(saved);
 
-  revalidatePath("/");
-  revalidatePath("/events/majsoul");
+  revalidatePath("/", "layout");
+  revalidatePath("/events", "layout");
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=config_saved");
 }
@@ -347,13 +354,89 @@ export async function adminBulkImportMajsoulAction(formData: FormData): Promise<
   const rawMode = asString(formData.get("defaultMode")).trim();
   const defaultMode: MajsoulMatchMode = isMatchMode(rawMode) ? rawMode : "4p_hanchan";
 
-  const { imported, skipped } = await bulkImportLobbyRecords(
-    config.season,
-    csvText,
-    defaultMode,
-  );
+  const entries = parseTournamentPayload(csvText, defaultMode);
+  const { imported, skipped } = await importParsedRecords(config.season, entries, {
+    triggerType: "paste",
+    sourceLabel: "后台文本批量导入",
+  });
 
-  revalidatePath("/events/majsoul");
+  revalidatePath("/events/majsoul", "layout");
+  revalidatePath("/review/majsoul");
+  redirect(`/review/majsoul?msg=imported&imported=${imported}&skipped=${skipped}`);
+}
+
+export async function updateMajsoulSyncConfigAction(formData: FormData): Promise<void> {
+  const user = await getActiveUser();
+  if (!user || !isAdminEmail(user.email)) redirect("/");
+
+  const autoSyncEnabled = formData.get("autoSyncEnabled") === "on";
+  const syncSourceUrl = asString(formData.get("syncSourceUrl")).trim().slice(0, 500);
+  const syncAuthHeader = asString(formData.get("syncAuthHeader")).trim().slice(0, 300);
+  const intervalRaw = Number(asString(formData.get("syncIntervalMinutes")));
+  const syncIntervalMinutes = Number.isFinite(intervalRaw)
+    ? Math.max(5, Math.min(1440, Math.round(intervalRaw)))
+    : 15;
+  const rawMode = asString(formData.get("syncDefaultMode")).trim();
+  const syncDefaultMode: MajsoulMatchMode = isMatchMode(rawMode) ? rawMode : "4p_hanchan";
+  const regenSecret = formData.get("regenSecret") === "1";
+
+  await saveMajsoulConfig({
+    autoSyncEnabled,
+    syncSourceUrl: syncSourceUrl && /^https?:\/\//i.test(syncSourceUrl) ? syncSourceUrl : "",
+    syncAuthHeader,
+    syncIntervalMinutes,
+    syncDefaultMode,
+    ...(regenSecret ? { syncWebhookSecret: randomBytes(18).toString("hex") } : {}),
+  });
+
+  revalidatePath("/review/majsoul");
+  redirect(`/review/majsoul?msg=${regenSecret ? "secret_rotated" : "sync_config_saved"}`);
+}
+
+export async function adminRunRemoteSyncAction(): Promise<void> {
+  const user = await getActiveUser();
+  if (!user || !isAdminEmail(user.email)) redirect("/");
+
+  const res = await runRemoteMajsoulSync("manual");
+  revalidatePath("/events/majsoul", "layout");
+  revalidatePath("/review/majsoul");
+  if (!res.ok) {
+    redirect(`/review/majsoul?msg=sync_error&detail=${encodeURIComponent(res.error ?? "同步失败")}`);
+  }
+  redirect(`/review/majsoul?msg=imported&imported=${res.imported}&skipped=${res.skipped}`);
+}
+
+export async function adminUploadSyncFileAction(formData: FormData): Promise<void> {
+  const user = await getActiveUser();
+  if (!user || !isAdminEmail(user.email)) redirect("/");
+
+  const file = formData.get("syncFile");
+  if (!(file instanceof File) || file.size === 0) {
+    redirect("/review/majsoul?msg=sync_error&detail=" + encodeURIComponent("请选择要导入的 CSV 或 JSON 文件。"));
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    redirect("/review/majsoul?msg=sync_error&detail=" + encodeURIComponent("文件过大，请控制在 5MB 以内。"));
+  }
+
+  const config = await getMajsoulConfig();
+  const rawMode = asString(formData.get("defaultMode")).trim();
+  const defaultMode: MajsoulMatchMode = isMatchMode(rawMode) ? rawMode : config.syncDefaultMode;
+  const text = await file.text();
+  const entries = parseTournamentPayload(text, defaultMode);
+
+  if (entries.length === 0) {
+    redirect(
+      "/review/majsoul?msg=sync_error&detail=" +
+        encodeURIComponent("未能解析出有效对局，请确认文件为雀魂大会室导出的 CSV 或 JSON。"),
+    );
+  }
+
+  const { imported, skipped } = await importParsedRecords(config.season, entries, {
+    triggerType: "file",
+    sourceLabel: `文件导入 (${file.name.slice(0, 40)})`,
+  });
+
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect(`/review/majsoul?msg=imported&imported=${imported}&skipped=${skipped}`);
 }

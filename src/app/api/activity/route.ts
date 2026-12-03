@@ -36,7 +36,7 @@ export async function GET() {
       postSlug: comment.postSlug,
       postTitle: isEvent ? "「文文杯」雀魂校园赛" : postMap.get(comment.postSlug)!.title,
       href: isEvent
-        ? `/events/majsoul#comment-${comment.id}`
+        ? `/events/majsoul/discuss#comment-${comment.id}`
         : `/posts/${comment.postSlug}#comment-${comment.id}`,
       authorName: userById.get(comment.authorId)?.name ?? comment.authorName,
       excerpt: summarize(comment.body),

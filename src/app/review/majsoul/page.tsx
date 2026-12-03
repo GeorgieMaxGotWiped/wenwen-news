@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getActiveUser, isAdminEmail } from "@/lib/auth";
 import { listAllBadges } from "@/lib/badges";
+import { getSiteEvent } from "@/lib/events";
 import {
   getMajsoulConfig,
   listMatchRecords,
@@ -16,12 +17,16 @@ import {
   adminDeleteWwydAction,
   adminGrantBadgeAction,
   adminRevokeBadgeAction,
+  adminRunRemoteSyncAction,
   adminToggleWwydAction,
+  adminUploadSyncFileAction,
   approveMajsoulRecordAction,
   deleteMajsoulRecordAction,
   rejectMajsoulRecordAction,
   updateMajsoulConfigAction,
+  updateMajsoulSyncConfigAction,
 } from "@/lib/majsoul-actions";
+import { listSyncLogs } from "@/lib/majsoul-sync";
 import {
   BADGE_PRESETS,
   EVENT_STATUS_LABELS,
@@ -61,12 +66,14 @@ const MSG_TEXT: Record<string, { ok: boolean; text: string }> = {
   badge_granted: { ok: true, text: "荣誉徽章已颁发。" },
   badge_revoked: { ok: true, text: "荣誉徽章已撤销。" },
   badge_invalid: { ok: false, text: "请选择有效用户并填写徽章名称。" },
+  sync_config_saved: { ok: true, text: "大会室自动同步配置已保存。" },
+  secret_rotated: { ok: true, text: "Webhook 同步密钥已轮换更新。" },
 };
 
 export default async function MajsoulReviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ msg?: string; imported?: string; skipped?: string }>;
+  searchParams: Promise<{ msg?: string; imported?: string; skipped?: string; detail?: string }>;
 }) {
   const user = await getActiveUser();
   if (!user) redirect("/login?next=/review/majsoul");
@@ -74,13 +81,16 @@ export default async function MajsoulReviewPage({
 
   const params = await searchParams;
   const config = await getMajsoulConfig();
-  const [registrations, allRecords, puzzles, allUsers, allBadges] = await Promise.all([
-    listRegistrations(config.season, true),
-    listMatchRecords(config.season, { limit: 200 }),
-    listWwydPuzzles(false),
-    listUsers(),
-    listAllBadges(),
-  ]);
+  const [registrations, allRecords, puzzles, allUsers, allBadges, syncLogs, siteEvent] =
+    await Promise.all([
+      listRegistrations(config.season, true),
+      listMatchRecords(config.season, { limit: 200 }),
+      listWwydPuzzles(false),
+      listUsers(),
+      listAllBadges(),
+      listSyncLogs(config.season, 12),
+      getSiteEvent("majsoul"),
+    ]);
 
   const pendingRecords = allRecords.filter((r) => r.status === "pending");
   const approvedRecords = allRecords.filter((r) => r.status === "approved").slice(0, 30);
@@ -91,8 +101,16 @@ export default async function MajsoulReviewPage({
   return (
     <div className="page-narrow page-narrow-wide">
       <div className="page-head">
-        <h1 className="section-title">雀魂活动管理</h1>
+        <div className="ms-inline-actions">
+          <h1 className="section-title">雀魂活动管理</h1>
+          <span className={siteEvent?.published ? "chip chip-approved" : "chip chip-rejected"}>
+            {siteEvent?.published ? "已上架" : "已下架"}
+          </span>
+        </div>
         <div className="page-head-actions">
+          <Link className="btn btn-ghost btn-sm" href="/review/events">
+            上下架管理
+          </Link>
           <Link className="btn btn-ghost btn-sm" href="/events/majsoul">
             查看活动专版 →
           </Link>
@@ -104,8 +122,10 @@ export default async function MajsoulReviewPage({
 
       {params.msg === "imported" ? (
         <p className="alert alert-ok">
-          批量导入完成：成功导入 {params.imported ?? 0} 条，跳过 {params.skipped ?? 0} 条。
+          自动导入完成：新增 {params.imported ?? 0} 条记录，自动跳过重复 {params.skipped ?? 0} 条。
         </p>
+      ) : params.msg === "sync_error" ? (
+        <p className="alert alert-error">同步失败：{params.detail ?? "未知错误"}</p>
       ) : msgInfo ? (
         <p className={msgInfo.ok ? "alert alert-ok" : "alert alert-error"}>{msgInfo.text}</p>
       ) : null}
@@ -377,6 +397,153 @@ export default async function MajsoulReviewPage({
             </div>
           </form>
         </div>
+      </section>
+
+      {/* 3.5 大会室自动化同步与文件导入 */}
+      <section className="ms-admin-section">
+        <h2 className="review-heading">大会室数据自动化导入（去重入库）</h2>
+        <div className="ms-register-grid">
+          <form action={updateMajsoulSyncConfigAction} className="ms-card ms-form">
+            <p className="ms-card-title">定时拉取数据源 & Webhook 推送配置</p>
+            <label className="field">
+              <span className="label">远程赛事 JSON / CSV 拉取地址（选填）</span>
+              <input
+                className="input ms-mono"
+                type="url"
+                name="syncSourceUrl"
+                defaultValue={config.syncSourceUrl}
+                placeholder="https://your-relay.example.com/contest.json"
+              />
+            </label>
+            <div className="field-row">
+              <label className="field">
+                <span className="label">拉取鉴权 Header（选填）</span>
+                <input
+                  className="input ms-mono"
+                  name="syncAuthHeader"
+                  defaultValue={config.syncAuthHeader}
+                  placeholder="Bearer xxx"
+                />
+              </label>
+              <label className="field">
+                <span className="label">自动拉取间隔（分钟）</span>
+                <input
+                  className="input ms-mono"
+                  type="number"
+                  name="syncIntervalMinutes"
+                  min={5}
+                  max={1440}
+                  defaultValue={config.syncIntervalMinutes}
+                />
+              </label>
+            </div>
+            <label className="field">
+              <span className="label">默认对局模式</span>
+              <select className="select" name="syncDefaultMode" defaultValue={config.syncDefaultMode}>
+                {(Object.keys(MATCH_MODE_LABELS) as MajsoulMatchMode[]).map((k) => (
+                  <option key={k} value={k}>
+                    {MATCH_MODE_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="ms-checkbox">
+              <input type="checkbox" name="autoSyncEnabled" defaultChecked={config.autoSyncEnabled} />
+              <span>访问积分榜时若超过间隔自动从数据源同步</span>
+            </label>
+
+            <div className="ms-sync-secret-box">
+              <span className="label">Webhook 推送接口与密钥（供脚本 / Cron 自动推送）</span>
+              <code className="ms-code-block">
+                POST /api/events/majsoul/sync · Bearer {config.syncWebhookSecret}
+              </code>
+            </div>
+
+            <div className="ms-inline-actions">
+              <button className="btn btn-primary btn-sm" type="submit">
+                保存同步配置
+              </button>
+              <button
+                className="btn btn-ghost btn-sm"
+                type="submit"
+                name="regenSecret"
+                value="1"
+              >
+                重置同步密钥
+              </button>
+            </div>
+          </form>
+
+          <div className="ms-card ms-form">
+            <p className="ms-card-title">一键同步 & 官方文件直传导入</p>
+            <p className="sub-meta">
+              支持直接上传从雀魂赛事管理后台（tournament.mahjongsoul.com）导出的 <code>.csv</code>{" "}
+              或 <code>.json</code> 文件，系统按牌谱 UUID 自动去重并匹配已报名选手。
+            </p>
+            <form action={adminUploadSyncFileAction} className="ms-form">
+              <label className="field">
+                <span className="label">选择导出的 .csv / .json 文件</span>
+                <input
+                  className="input ms-file-input"
+                  type="file"
+                  name="syncFile"
+                  accept=".csv,.tsv,.json,text/csv,application/json"
+                  required
+                />
+              </label>
+              <label className="field">
+                <span className="label">缺省对局模式</span>
+                <select className="select" name="defaultMode" defaultValue={config.syncDefaultMode}>
+                  {(Object.keys(MATCH_MODE_LABELS) as MajsoulMatchMode[]).map((k) => (
+                    <option key={k} value={k}>
+                      {MATCH_MODE_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="btn btn-primary btn-sm" type="submit">
+                上传并自动解析入榜
+              </button>
+            </form>
+
+            <div className="ms-sync-divider">
+              <form action={adminRunRemoteSyncAction}>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  type="submit"
+                  disabled={!config.syncSourceUrl}
+                >
+                  立即从远程 URL 拉取一次
+                </button>
+              </form>
+              {config.lastSyncAt ? (
+                <p className="sub-meta" style={{ marginTop: 8 }}>
+                  最近同步：{formatTime(config.lastSyncAt)} · {config.lastSyncSummary}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {syncLogs.length > 0 ? (
+          <details className="preview-toggle" style={{ marginTop: 12 }}>
+            <summary>最近同步日志（{syncLogs.length}）</summary>
+            <ul className="ms-mini-list" style={{ marginTop: 10 }}>
+              {syncLogs.map((log) => (
+                <li key={log.id} className="ms-mini-item">
+                  <span>
+                    <span className={log.status === "ok" ? "chip chip-approved" : "chip chip-rejected"}>
+                      {log.triggerType}
+                    </span>{" "}
+                    {log.sourceLabel} — 新增 {log.importedCount} / 跳过 {log.skippedCount}
+                    {log.message ? `（${log.message}）` : ""}
+                  </span>
+                  <span className="sub-meta">{formatTime(log.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </section>
 
       {/* 4. 荣誉徽章颁发 */}

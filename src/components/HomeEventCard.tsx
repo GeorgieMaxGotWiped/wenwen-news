@@ -4,25 +4,42 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EVENT_STATUS_LABELS, type MajsoulEventStatus } from "@/lib/majsoul-types";
 
-type SummaryPayload = {
-  config: {
-    title: string;
-    subtitle: string;
-    status: MajsoulEventStatus;
-    lobbyCode: string;
-    scheduleText: string;
-    showHomeBanner: boolean;
-  };
-  registeredCount: number;
-  approvedMatchesCount: number;
-  yakumanCount: number;
-  highlightCount: number;
-  topThree: Array<{
-    playerName: string;
-    validPt: number;
-    games: number;
-  }>;
-};
+type SummaryPayload =
+  | { visible: false }
+  | {
+      visible: true;
+      kind: "majsoul";
+      href: string;
+      categoryLabel: string;
+      config: {
+        title: string;
+        subtitle: string;
+        status: MajsoulEventStatus;
+        lobbyCode: string;
+        scheduleText: string;
+        showHomeBanner: boolean;
+      };
+      registeredCount: number;
+      approvedMatchesCount: number;
+      topThree: Array<{
+        playerName: string;
+        validPt: number;
+        games: number;
+      }>;
+    }
+  | {
+      visible: true;
+      kind: "generic";
+      href: string;
+      categoryLabel: string;
+      event: {
+        title: string;
+        subtitle: string;
+        statusLabel: string;
+        scheduleText: string;
+        summary: string;
+      };
+    };
 
 export default function HomeEventCard() {
   const [data, setData] = useState<SummaryPayload | null>(null);
@@ -35,14 +52,39 @@ export default function HomeEventCard() {
         if (active && payload) setData(payload);
       })
       .catch(() => {
-        // 静默忽略，不影响首页正常展示
+        // 静默忽略
       });
     return () => {
       active = false;
     };
   }, []);
 
-  if (!data || !data.config.showHomeBanner) {
+  if (!data || !data.visible) {
+    return null;
+  }
+
+  if (data.kind === "generic") {
+    return (
+      <section className="ms-home-card" aria-label="校园活动">
+        <div className="ms-home-card-top">
+          <span className="ms-home-kicker">{data.categoryLabel}</span>
+          <span className="ms-status-pill is-ongoing">{data.event.statusLabel}</span>
+        </div>
+        <h2 className="ms-home-title">
+          <Link href={data.href}>{data.event.title}</Link>
+        </h2>
+        {data.event.scheduleText ? (
+          <p className="ms-home-sub">{data.event.scheduleText}</p>
+        ) : null}
+        {data.event.summary ? <p className="ms-home-sub">{data.event.summary}</p> : null}
+        <Link className="btn btn-primary btn-sm ms-home-cta" href={data.href}>
+          查看活动详情 →
+        </Link>
+      </section>
+    );
+  }
+
+  if (!data.config.showHomeBanner) {
     return null;
   }
 
@@ -51,13 +93,13 @@ export default function HomeEventCard() {
   return (
     <section className="ms-home-card" aria-label="校园雀魂活动">
       <div className="ms-home-card-top">
-        <span className="ms-home-kicker">号外 · 校园赛事</span>
+        <span className="ms-home-kicker">号外 · {data.categoryLabel}</span>
         <span className={`ms-status-pill is-${config.status}`}>
           {EVENT_STATUS_LABELS[config.status]}
         </span>
       </div>
       <h2 className="ms-home-title">
-        <Link href="/events/majsoul">{config.title}</Link>
+        <Link href={data.href}>{config.title}</Link>
       </h2>
       <p className="ms-home-sub">{config.scheduleText}</p>
 
@@ -89,9 +131,14 @@ export default function HomeEventCard() {
         </ol>
       ) : null}
 
-      <Link className="btn btn-primary btn-sm ms-home-cta" href="/events/majsoul">
-        进入大会室专版 →
-      </Link>
+      <div className="ms-home-actions">
+        <Link className="btn btn-primary btn-sm ms-home-cta" href={data.href}>
+          进入活动专版 →
+        </Link>
+        <Link className="ms-home-all-link" href="/events">
+          浏览全部活动
+        </Link>
+      </div>
     </section>
   );
 }

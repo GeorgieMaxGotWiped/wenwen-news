@@ -46,7 +46,7 @@ export default function MajsoulRegisterPanel({
                 报名、提报战绩与投稿名场面都需要登录《文文。新闻》账号，防止冒名顶替。
               </p>
               <div className="ms-inline-actions">
-                <Link className="btn btn-primary btn-sm" href="/login?next=/events/majsoul#register">
+                <Link className="btn btn-primary btn-sm" href="/login?next=/events/majsoul/register">
                   去登录
                 </Link>
                 <Link className="btn btn-ghost btn-sm" href="/register">

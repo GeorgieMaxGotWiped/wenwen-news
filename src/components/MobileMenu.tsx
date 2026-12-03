@@ -21,7 +21,7 @@ const SECTION_LINKS = [
     label: category.name,
     match: `/sections/${category.slug}`,
   })),
-  { href: "/events/majsoul", label: "活动 · 雀魂赛", match: "/events" },
+  { href: "/events", label: "活动广场", match: "/events" },
 ];
 
 export default function MobileMenu() {
@@ -213,6 +213,15 @@ export default function MobileMenu() {
                                 onClick={() => setOpen(false)}
                               >
                                 审稿
+                              </Link>
+                              <Link
+                                href="/review/events"
+                                className={
+                                  isActive("/review/events") ? "drawer-link is-active" : "drawer-link"
+                                }
+                                onClick={() => setOpen(false)}
+                              >
+                                活动上下架
                               </Link>
                               <Link
                                 href="/review/majsoul"

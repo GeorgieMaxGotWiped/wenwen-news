@@ -9,7 +9,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     { url: `${base}/`, lastModified: now },
+    { url: `${base}/events`, lastModified: now },
     { url: `${base}/events/majsoul`, lastModified: now },
+    { url: `${base}/events/majsoul/leaderboard`, lastModified: now },
+    { url: `${base}/events/majsoul/highlights`, lastModified: now },
+    { url: `${base}/events/majsoul/wwyd`, lastModified: now },
     { url: `${base}/about`, lastModified: now },
     { url: `${base}/search`, lastModified: now },
     ...CATEGORIES.map((category) => ({ url: `${base}/sections/${category.slug}`, lastModified: now })),

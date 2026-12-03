@@ -67,6 +67,9 @@ export default async function ReviewPage({
       <div className="page-head">
         <h1 className="section-title">投稿审核</h1>
         <div className="page-head-actions">
+          <Link className="btn btn-ghost btn-sm" href="/review/events">
+            活动上下架管理
+          </Link>
           <Link className="btn btn-ghost btn-sm" href="/review/majsoul">
             雀魂活动管理
           </Link>
@@ -186,7 +189,7 @@ export default async function ReviewPage({
                   <Link
                     href={
                       isEventCommentSlug(comment.postSlug)
-                        ? "/events/majsoul#comments"
+                        ? "/events/majsoul/discuss#comments"
                         : `/posts/${comment.postSlug}`
                     }
                   >

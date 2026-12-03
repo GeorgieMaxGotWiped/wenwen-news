@@ -58,7 +58,7 @@ export default function MajsoulRecordForm({
         {!loggedIn ? (
           <div className="ms-login-box">
             <p className="ms-muted">
-              <Link className="ms-link" href="/login?next=/events/majsoul#submit-record">
+              <Link className="ms-link" href="/login?next=/events/majsoul/highlights">
                 登录站内账号
               </Link>{" "}
               后即可提报战绩或投稿名场面牌谱。
