@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/majsoul-sync",
+      "schedule": "0 14 * * *"
+    }
+  ]
+}

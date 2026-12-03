@@ -1,6 +1,7 @@
 import Link from "next/link";
 import EmptyPlate from "@/components/EmptyPlate";
 import HomeActivityRail from "@/components/HomeActivityRail";
+import HomeEventCard from "@/components/HomeEventCard";
 import PageArt from "@/components/PageArt";
 import PostRow from "@/components/PostRow";
 import { CATEGORIES, categoryName } from "@/lib/categories";
@@ -48,6 +49,7 @@ export default function HomePage() {
           ) : null}
         </section>
         <aside className="rail">
+          <HomeEventCard />
           <section>
             <h2 className="kicker">栏目</h2>
             <ul className="cat-list">

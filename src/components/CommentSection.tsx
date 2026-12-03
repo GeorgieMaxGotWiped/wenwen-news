@@ -5,10 +5,17 @@ import { useActionState, useCallback, useEffect, useRef, useState } from "react"
 import UserAvatar from "@/components/UserAvatar";
 import { commentAction } from "@/lib/actions";
 
+type CommentBadge = {
+  id: string;
+  label: string;
+  tone: "gold" | "jade" | "crimson";
+};
+
 type CommentView = {
   id: string;
   name: string;
   avatar: string | null;
+  badges?: CommentBadge[];
   replyToId?: string | null;
   replyToName?: string | null;
   body: string;
@@ -25,7 +32,13 @@ const formatTime = (iso: string) =>
     timeZone: "Asia/Shanghai",
   }).format(new Date(iso));
 
-export default function CommentSection({ slug }: { slug: string }) {
+export default function CommentSection({
+  slug,
+  loginNext,
+}: {
+  slug: string;
+  loginNext?: string;
+}) {
   const [comments, setComments] = useState<CommentView[] | null>(null);
   const [user, setUser] = useState<SessionInfo | undefined>(undefined);
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
@@ -135,7 +148,8 @@ export default function CommentSection({ slug }: { slug: string }) {
         </form>
       ) : (
         <p className="comment-login">
-          <Link href={`/login?next=/posts/${slug}`}>登录</Link> 后参与评论。
+          <Link href={`/login?next=${encodeURIComponent(loginNext ?? `/posts/${slug}`)}`}>登录</Link>{" "}
+          后参与评论。
         </p>
       )}
 
@@ -153,6 +167,15 @@ export default function CommentSection({ slug }: { slug: string }) {
               <div className="comment-body">
                 <div className="comment-head">
                   <span className="comment-name">{comment.name}</span>
+                  {comment.badges && comment.badges.length > 0 ? (
+                    <span className="badge-row">
+                      {comment.badges.slice(0, 2).map((badge) => (
+                        <span key={badge.id} className={`honor-badge honor-badge-${badge.tone}`}>
+                          {badge.label}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
                   <time className="comment-time" dateTime={comment.createdAt}>
                     {formatTime(comment.createdAt)}
                   </time>

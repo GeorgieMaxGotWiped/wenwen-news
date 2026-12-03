@@ -18,6 +18,7 @@ import {
   createComment,
   deleteComment,
   getCommentById,
+  isEventCommentSlug,
   isValidPostSlug,
 } from "@/lib/comments";
 import { isCommentModerationEnabled, setCommentModerationEnabled } from "@/lib/moderation";
@@ -272,8 +273,11 @@ export async function commentAction(
   if (!body) return { error: "评论内容不能为空。" };
   if (body.length > 800) return { error: "评论请控制在 800 字以内。" };
 
-  if (!isValidPostSlug(postSlug) || !getAllPosts().some((post) => post.slug === postSlug)) {
-    return { error: "文章不存在或已下线。" };
+  if (
+    !isValidPostSlug(postSlug) ||
+    (!getAllPosts().some((post) => post.slug === postSlug) && !isEventCommentSlug(postSlug))
+  ) {
+    return { error: "文章或活动页面不存在。" };
   }
 
   const admin = isAdminEmail(user.email);

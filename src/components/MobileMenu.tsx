@@ -15,8 +15,13 @@ type SessionInfo = {
 };
 
 const SECTION_LINKS = [
-  { href: "/", label: "头版" },
-  ...CATEGORIES.map((category) => ({ href: `/sections/${category.slug}`, label: category.name })),
+  { href: "/", label: "头版", match: "/" },
+  ...CATEGORIES.map((category) => ({
+    href: `/sections/${category.slug}`,
+    label: category.name,
+    match: `/sections/${category.slug}`,
+  })),
+  { href: "/events", label: "活动广场", match: "/events" },
 ];
 
 export default function MobileMenu() {
@@ -168,7 +173,7 @@ export default function MobileMenu() {
                         <Link
                           key={item.href}
                           href={item.href}
-                          className={isActive(item.href) ? "drawer-link is-active" : "drawer-link"}
+                          className={isActive(item.match) ? "drawer-link is-active" : "drawer-link"}
                           onClick={() => setOpen(false)}
                         >
                           {item.label}
@@ -201,11 +206,31 @@ export default function MobileMenu() {
                               <Link
                                 href="/review"
                                 className={
-                                  isActive("/review") ? "drawer-link is-active" : "drawer-link"
+                                  isActive("/review") && pathname === "/review"
+                                    ? "drawer-link is-active"
+                                    : "drawer-link"
                                 }
                                 onClick={() => setOpen(false)}
                               >
                                 审稿
+                              </Link>
+                              <Link
+                                href="/review/events"
+                                className={
+                                  isActive("/review/events") ? "drawer-link is-active" : "drawer-link"
+                                }
+                                onClick={() => setOpen(false)}
+                              >
+                                活动上下架
+                              </Link>
+                              <Link
+                                href="/review/majsoul"
+                                className={
+                                  isActive("/review/majsoul") ? "drawer-link is-active" : "drawer-link"
+                                }
+                                onClick={() => setOpen(false)}
+                              >
+                                雀魂活动管理
                               </Link>
                               <Link
                                 href="/manage"

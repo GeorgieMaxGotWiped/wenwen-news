@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { banMessage, getActiveUser, getSessionState } from "@/lib/auth";
 import { isValidPostSlug } from "@/lib/comments";
+import { getMatchRecordById } from "@/lib/majsoul";
 import { getAllPosts } from "@/lib/posts";
 import { checkRateLimit, formatRetryAfter, getClientIpKey } from "@/lib/rate-limit";
 import { getPostReactions, isReactionKey, togglePostReaction } from "@/lib/reactions";
@@ -41,8 +42,15 @@ export async function POST(request: Request) {
   const slug = typeof payload.slug === "string" ? payload.slug.trim() : "";
   const reaction = typeof payload.reaction === "string" ? payload.reaction.trim() : "";
 
-  if (!isValidPostSlug(slug) || !getAllPosts().some((post) => post.slug === slug)) {
-    return NextResponse.json({ error: "文章不存在或已下线。" }, { status: 404 });
+  const isPost = getAllPosts().some((post) => post.slug === slug);
+  let isHighlight = false;
+  if (!isPost && /^ms-hl-[a-z0-9]+$/i.test(slug)) {
+    const rec = await getMatchRecordById(slug.slice("ms-hl-".length));
+    isHighlight = rec?.status === "approved";
+  }
+
+  if (!isValidPostSlug(slug) || (!isPost && !isHighlight)) {
+    return NextResponse.json({ error: "目标内容不存在或已下线。" }, { status: 404 });
   }
   if (!isReactionKey(reaction)) {
     return NextResponse.json({ error: "表态类型不支持。" }, { status: 400 });

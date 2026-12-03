@@ -19,6 +19,9 @@ export type Comment = {
 
 export const isValidPostSlug = (slug: string) => isSafePostSlug(slug);
 
+export const isEventCommentSlug = (slug: string) =>
+  /^event-majsoul(?:-[a-z0-9-]+)?$/.test(slug);
+
 function toComment(row: Record<string, unknown>): Comment {
   const rawStatus = row.status == null ? "approved" : String(row.status);
   const status: CommentStatus =
