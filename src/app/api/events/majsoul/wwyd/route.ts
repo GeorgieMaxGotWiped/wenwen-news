@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { banMessage, getActiveUser, getSessionState } from "@/lib/auth";
 import { castWwydVote, getWwydPuzzleViews } from "@/lib/majsoul";
+import { invalidateMajsoulTags, TAG_MAJSOUL_WWYD } from "@/lib/majsoul-cache";
 import { checkRateLimit, formatRetryAfter, getClientIpKey } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
   if (!updated) {
     return NextResponse.json({ error: "题目不存在或选项无效。" }, { status: 404 });
   }
+  invalidateMajsoulTags([TAG_MAJSOUL_WWYD]);
 
   const response = NextResponse.json({ puzzle: updated });
   if (newVisitorId) {

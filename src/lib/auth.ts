@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { findUserById, type StoredUser } from "@/lib/users";
 
 export const SESSION_COOKIE = "wenwen_session";
@@ -113,14 +114,14 @@ export type SessionState =
   | { status: "banned"; user: StoredUser }
   | { status: "active"; user: StoredUser };
 
-export async function getSessionState(): Promise<SessionState> {
+export const getSessionState = cache(async (): Promise<SessionState> => {
   const session = await getSessionUser();
   if (!session) return { status: "guest" };
   const record = await findUserById(session.id);
   if (!record) return { status: "guest" };
   if (record.bannedAt) return { status: "banned", user: record };
   return { status: "active", user: record };
-}
+});
 
 export async function getActiveUser(): Promise<StoredUser | null> {
   const state = await getSessionState();

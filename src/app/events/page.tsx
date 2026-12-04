@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getActiveUser, isAdminEmail } from "@/lib/auth";
-import { listSiteEvents } from "@/lib/events";
-import { getMajsoulSummary } from "@/lib/majsoul";
+import { getCachedMajsoulSummary, getCachedSiteEvents } from "@/lib/majsoul-cache";
 
 export const metadata: Metadata = {
   title: "活动广场",
@@ -16,8 +15,8 @@ export default async function EventsCenterPage() {
   const admin = activeUser ? isAdminEmail(activeUser.email) : false;
 
   const [events, majsoulSummary] = await Promise.all([
-    listSiteEvents({ includeUnpublished: admin }),
-    getMajsoulSummary(),
+    getCachedSiteEvents(admin),
+    getCachedMajsoulSummary(),
   ]);
 
   return (

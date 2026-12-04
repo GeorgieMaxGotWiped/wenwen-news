@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getActiveUser, isAdminEmail } from "@/lib/auth";
 import { getMajsoulConfig } from "@/lib/majsoul";
+import { invalidateMajsoulTags, TAG_MAJSOUL_CONFIG, TAG_MAJSOUL_DATA } from "@/lib/majsoul-cache";
 import { importParsedRecords, parseTournamentPayload } from "@/lib/majsoul-sync";
 import { isMatchMode, type MajsoulMatchMode } from "@/lib/majsoul-types";
 
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
     sourceLabel,
   });
 
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
 

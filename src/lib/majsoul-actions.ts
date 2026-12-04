@@ -21,6 +21,13 @@ import {
   withdrawRegistration,
 } from "@/lib/majsoul";
 import {
+  invalidateMajsoulTags,
+  TAG_MAJSOUL_CONFIG,
+  TAG_MAJSOUL_DATA,
+  TAG_MAJSOUL_WWYD,
+  TAG_SITE_EVENTS,
+} from "@/lib/majsoul-cache";
+import {
   importParsedRecords,
   parseTournamentPayload,
   runMajsoulSync,
@@ -92,19 +99,21 @@ export async function registerMajsoulAction(
     note: note || undefined,
   });
 
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/profile");
   return { ok: true, message: "参赛信息已保存，祝武运昌隆！" };
 }
 
 export async function withdrawMajsoulAction(): Promise<void> {
   const user = await getActiveUser();
-  if (!user) redirect("/login?next=/events/majsoul");
+  if (!user) redirect("/login?next=/events/majsoul/register");
   const config = await getMajsoulConfig();
   await withdrawRegistration(config.season, user.id);
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/profile");
-  redirect("/events/majsoul#register");
+  redirect("/events/majsoul/register");
 }
 
 export async function submitMajsoulRecordAction(
@@ -201,7 +210,8 @@ export async function submitMajsoulRecordAction(
     status: admin ? "approved" : "pending",
   });
 
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   return {
     ok: true,
@@ -267,7 +277,8 @@ export async function approveMajsoulRecordAction(formData: FormData): Promise<vo
       pt: ptVal !== undefined && Number.isFinite(ptVal) ? ptVal : undefined,
     });
   }
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=record_approved");
 }
@@ -281,7 +292,8 @@ export async function rejectMajsoulRecordAction(formData: FormData): Promise<voi
   if (id) {
     await reviewMatchRecord(id, "rejected", { reviewNote: note });
   }
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=record_rejected");
 }
@@ -298,7 +310,8 @@ export async function deleteMajsoulRecordAction(formData: FormData): Promise<voi
     }
     await deleteMatchRecord(id);
   }
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=record_deleted");
 }
@@ -340,7 +353,8 @@ export async function adminCreateMajsoulRecordAction(formData: FormData): Promis
     status: "approved",
   });
 
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=record_created");
 }
@@ -360,6 +374,7 @@ export async function adminBulkImportMajsoulAction(formData: FormData): Promise<
     sourceLabel: "后台文本批量导入",
   });
 
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect(`/review/majsoul?msg=imported&imported=${imported}&skipped=${skipped}`);
@@ -401,6 +416,7 @@ export async function updateMajsoulSyncConfigAction(formData: FormData): Promise
     ...(regenSecret ? { syncWebhookSecret: randomBytes(18).toString("hex") } : {}),
   });
 
+  invalidateMajsoulTags([TAG_MAJSOUL_CONFIG]);
   revalidatePath("/review/majsoul");
   redirect(`/review/majsoul?msg=${regenSecret ? "secret_rotated" : "sync_config_saved"}`);
 }
@@ -410,6 +426,7 @@ export async function adminRunRemoteSyncAction(): Promise<void> {
   if (!user || !isAdminEmail(user.email)) redirect("/");
 
   const res = await runMajsoulSync("manual");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   if (!res.ok) {
@@ -448,6 +465,7 @@ export async function adminUploadSyncFileAction(formData: FormData): Promise<voi
     sourceLabel: `文件导入 (${file.name.slice(0, 40)})`,
   });
 
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/events/majsoul", "layout");
   revalidatePath("/review/majsoul");
   redirect(`/review/majsoul?msg=imported&imported=${imported}&skipped=${skipped}`);
@@ -492,7 +510,8 @@ export async function adminCreateWwydAction(formData: FormData): Promise<void> {
     isActive,
   });
 
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_WWYD]);
+  revalidatePath("/events/majsoul/wwyd");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=wwyd_created");
 }
@@ -506,7 +525,8 @@ export async function adminToggleWwydAction(formData: FormData): Promise<void> {
   if (id) {
     await setWwydPuzzleActive(id, active);
   }
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_WWYD]);
+  revalidatePath("/events/majsoul/wwyd");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=wwyd_updated");
 }
@@ -519,7 +539,8 @@ export async function adminDeleteWwydAction(formData: FormData): Promise<void> {
   if (id) {
     await deleteWwydPuzzle(id);
   }
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_WWYD]);
+  revalidatePath("/events/majsoul/wwyd");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=wwyd_deleted");
 }
@@ -540,7 +561,8 @@ export async function adminGrantBadgeAction(formData: FormData): Promise<void> {
   }
 
   await grantUserBadge({ userId: target.id, label, tone, eventKey: "majsoul" });
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/profile");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=badge_granted");
@@ -554,7 +576,8 @@ export async function adminRevokeBadgeAction(formData: FormData): Promise<void> 
   if (id) {
     await revokeUserBadge(id);
   }
-  revalidatePath("/events/majsoul");
+  invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  revalidatePath("/events/majsoul", "layout");
   revalidatePath("/profile");
   revalidatePath("/review/majsoul");
   redirect("/review/majsoul?msg=badge_revoked");

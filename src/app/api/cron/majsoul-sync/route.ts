@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getActiveUser, isAdminEmail } from "@/lib/auth";
 import { getMajsoulConfig } from "@/lib/majsoul";
+import { invalidateMajsoulTags, TAG_MAJSOUL_CONFIG, TAG_MAJSOUL_DATA } from "@/lib/majsoul-cache";
 import { runMajsoulSync } from "@/lib/majsoul-sync";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
 
   const result = await runMajsoulSync("cron");
   if (result.ok) {
+    invalidateMajsoulTags([TAG_MAJSOUL_DATA, TAG_MAJSOUL_CONFIG]);
     revalidatePath("/events/majsoul", "layout");
     revalidatePath("/review/majsoul");
   }

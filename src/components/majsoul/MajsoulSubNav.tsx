@@ -26,6 +26,7 @@ export default function MajsoulSubNav() {
           <Link
             key={tab.href}
             href={tab.href}
+            prefetch={true}
             className={active ? "ms-subnav-link is-active" : "ms-subnav-link"}
             aria-current={active ? "page" : undefined}
           >

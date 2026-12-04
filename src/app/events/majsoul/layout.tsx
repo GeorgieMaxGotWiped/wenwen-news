@@ -2,16 +2,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import MajsoulSubNav from "@/components/majsoul/MajsoulSubNav";
 import { getActiveUser, isAdminEmail } from "@/lib/auth";
-import { getSiteEvent } from "@/lib/events";
-import { getMajsoulConfig } from "@/lib/majsoul";
+import { getCachedMajsoulConfig, getCachedSiteEvent } from "@/lib/majsoul-cache";
 import { EVENT_STATUS_LABELS } from "@/lib/majsoul-types";
 
 export const dynamic = "force-dynamic";
 
 export default async function MajsoulLayout({ children }: { children: ReactNode }) {
   const [eventRecord, config, activeUser] = await Promise.all([
-    getSiteEvent("majsoul"),
-    getMajsoulConfig(),
+    getCachedSiteEvent("majsoul"),
+    getCachedMajsoulConfig(),
     getActiveUser(),
   ]);
 

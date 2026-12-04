@@ -6,13 +6,11 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import UserAvatar from "@/components/UserAvatar";
 import { CATEGORIES } from "@/lib/categories";
-
-type SessionInfo = {
-  name: string;
-  email: string;
-  isAdmin: boolean;
-  avatar: string | null;
-};
+import {
+  fetchClientSession,
+  invalidateClientSession,
+  type ClientSessionInfo,
+} from "@/lib/client-session";
 
 const SECTION_LINKS = [
   { href: "/", label: "头版", match: "/" },
@@ -28,13 +26,12 @@ export default function MobileMenu() {
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [user, setUser] = useState<SessionInfo | null>(null);
+  const [user, setUser] = useState<ClientSessionInfo | null>(null);
 
-  const loadSession = useCallback(() => {
-    fetch("/api/session", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data: { user: SessionInfo | null }) => {
-        setUser(data.user);
+  const loadSession = useCallback((force = false) => {
+    fetchClientSession(force)
+      .then((next) => {
+        setUser(next);
       })
       .catch(() => {
         // 保持已有会话状态
@@ -43,23 +40,26 @@ export default function MobileMenu() {
 
   useEffect(() => {
     setMounted(true);
-    loadSession();
+    loadSession(false);
   }, [loadSession]);
 
   useEffect(() => {
     setOpen(false);
-    loadSession();
+    loadSession(false);
   }, [pathname, loadSession]);
 
   useEffect(() => {
-    const refresh = () => loadSession();
+    const refresh = () => {
+      invalidateClientSession();
+      loadSession(true);
+    };
     window.addEventListener("account:refresh", refresh);
     return () => window.removeEventListener("account:refresh", refresh);
   }, [loadSession]);
 
   useEffect(() => {
     if (!open) return;
-    loadSession();
+    loadSession(true);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
@@ -73,6 +73,7 @@ export default function MobileMenu() {
   }, [open, loadSession]);
 
   const logout = useCallback(async () => {
+    invalidateClientSession();
     await fetch("/api/logout", { method: "POST" });
     window.location.href = "/";
   }, []);

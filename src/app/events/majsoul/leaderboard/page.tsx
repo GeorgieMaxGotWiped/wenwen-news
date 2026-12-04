@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import MajsoulLeaderboard from "@/components/majsoul/MajsoulLeaderboard";
-import { computeLeaderboard, getMajsoulConfig } from "@/lib/majsoul";
+import { getCachedAllLeaderboards, getCachedMajsoulConfig } from "@/lib/majsoul-cache";
 import { maybeAutoSyncMajsoul } from "@/lib/majsoul-sync";
 
 export const metadata: Metadata = {
@@ -17,13 +18,9 @@ const formatTime = (iso: string) =>
   }).format(new Date(iso));
 
 export default async function MajsoulLeaderboardPage() {
-  await maybeAutoSyncMajsoul();
-  const config = await getMajsoulConfig();
-  const [allLeaderboard, fourLeaderboard, threeLeaderboard] = await Promise.all([
-    computeLeaderboard(config.season, config.rankingRule, "all"),
-    computeLeaderboard(config.season, config.rankingRule, "4p"),
-    computeLeaderboard(config.season, config.rankingRule, "3p"),
-  ]);
+  after(() => maybeAutoSyncMajsoul());
+  const config = await getCachedMajsoulConfig();
+  const leaderboards = await getCachedAllLeaderboards(config.season, config.rankingRule);
 
   return (
     <div className="ms-subpage">
@@ -35,9 +32,9 @@ export default async function MajsoulLeaderboardPage() {
       ) : null}
       <MajsoulLeaderboard
         rankingRule={config.rankingRule}
-        allEntries={allLeaderboard}
-        fourPlayerEntries={fourLeaderboard}
-        threePlayerEntries={threeLeaderboard}
+        allEntries={leaderboards.all}
+        fourPlayerEntries={leaderboards.fourPlayer}
+        threePlayerEntries={leaderboards.threePlayer}
       />
     </div>
   );

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import MajsoulWwydWidget from "@/components/majsoul/MajsoulWwydWidget";
 import { getActiveUser } from "@/lib/auth";
-import { getWwydPuzzleViews } from "@/lib/majsoul";
+import { getMyWwydVotes } from "@/lib/majsoul";
+import { getCachedWwydPublicViews } from "@/lib/majsoul-cache";
 
 export const metadata: Metadata = {
   title: "文文何切 · 文文杯雀魂校园赛",
@@ -11,7 +12,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function MajsoulWwydPage() {
-  const [activeUser, cookieStore] = await Promise.all([getActiveUser(), cookies()]);
+  const [activeUser, cookieStore, basePuzzles] = await Promise.all([
+    getActiveUser(),
+    cookies(),
+    getCachedWwydPublicViews(),
+  ]);
+
   const visitorId = cookieStore.get("wenwen_visitor")?.value;
   const actorKey = activeUser
     ? `u:${activeUser.id}`
@@ -19,7 +25,18 @@ export default async function MajsoulWwydPage() {
       ? `g:${visitorId}`
       : null;
 
-  const wwydPuzzles = await getWwydPuzzleViews(actorKey, true);
+  const myVotes =
+    actorKey && basePuzzles.length > 0
+      ? await getMyWwydVotes(
+          basePuzzles.map((p) => p.id),
+          actorKey,
+        )
+      : {};
+
+  const wwydPuzzles = basePuzzles.map((p) => ({
+    ...p,
+    myVote: myVotes[p.id] ?? null,
+  }));
 
   return (
     <div className="ms-subpage">

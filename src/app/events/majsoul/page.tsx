@@ -3,14 +3,14 @@ import Link from "next/link";
 import CopyLobbyButton from "@/components/majsoul/CopyLobbyButton";
 import PostRow from "@/components/PostRow";
 import UserAvatar from "@/components/UserAvatar";
-import { getMajsoulConfig, getMajsoulSummary } from "@/lib/majsoul";
+import { getCachedMajsoulConfig, getCachedMajsoulSummary } from "@/lib/majsoul-cache";
 import { RANKING_RULE_LABELS } from "@/lib/majsoul-types";
 import { getAllPosts } from "@/lib/posts";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const config = await getMajsoulConfig();
+  const config = await getCachedMajsoulConfig();
   return {
     title: `${config.title} · 总览`,
     description: config.subtitle,
@@ -23,7 +23,7 @@ function formatPt(pt: number): string {
 }
 
 export default async function MajsoulOverviewPage() {
-  const summary = await getMajsoulSummary();
+  const summary = await getCachedMajsoulSummary();
   const { config, registeredCount, approvedMatchesCount, yakumanCount, highlightCount, topThree } =
     summary;
 

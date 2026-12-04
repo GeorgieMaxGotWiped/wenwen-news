@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { banMessage, getActiveUser, getSessionState } from "@/lib/auth";
 import { isValidPostSlug } from "@/lib/comments";
 import { getMatchRecordById } from "@/lib/majsoul";
+import { invalidateMajsoulTags, TAG_MAJSOUL_DATA } from "@/lib/majsoul-cache";
 import { getAllPosts } from "@/lib/posts";
 import { checkRateLimit, formatRetryAfter, getClientIpKey } from "@/lib/rate-limit";
 import { getPostReactions, isReactionKey, togglePostReaction } from "@/lib/reactions";
@@ -85,6 +86,9 @@ export async function POST(request: Request) {
   }
 
   const result = await togglePostReaction(slug, reaction, actorKey);
+  if (isHighlight) {
+    invalidateMajsoulTags([TAG_MAJSOUL_DATA]);
+  }
   const response = NextResponse.json(result);
   if (newVisitorId) {
     response.cookies.set(VISITOR_COOKIE, newVisitorId, {

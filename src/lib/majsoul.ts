@@ -19,7 +19,7 @@ import {
   type WwydPuzzle,
   type WwydPuzzleView,
 } from "@/lib/majsoul-types";
-import { getPostReactions } from "@/lib/reactions";
+import { getPostReactionsBatch } from "@/lib/reactions";
 
 const CONFIG_KEY = "majsoul_event_config";
 
@@ -472,29 +472,22 @@ export async function deleteMatchRecord(id: string): Promise<boolean> {
   return result.rowsAffected > 0;
 }
 
-export async function computeLeaderboard(
-  season: string,
-  rankingRule: MajsoulRankingRule,
-  modeFilter: "all" | "4p" | "3p" = "all",
-): Promise<LeaderboardEntry[]> {
-  const db = await getDatabase();
-  const [recordsResult, regs] = await Promise.all([
-    db.execute({
-      sql: "SELECT * FROM majsoul_records WHERE season = ? AND status = 'approved' ORDER BY created_at DESC",
-      args: [season],
-    }),
-    listRegistrations(season, false),
-  ]);
+type LeaderboardDataset = {
+  all: LeaderboardEntry[];
+  fourPlayer: LeaderboardEntry[];
+  threePlayer: LeaderboardEntry[];
+};
 
+function buildLeaderboardFromRows(
+  records: MajsoulRecord[],
+  regs: MajsoulRegistration[],
+  avatarMap: Map<string, string | null>,
+  badgeMap: Map<string, UserBadge[]>,
+  rankingRule: MajsoulRankingRule,
+): LeaderboardEntry[] {
   const regByUserId = new Map(regs.map((r) => [r.userId, r]));
   const regByUid = new Map(regs.map((r) => [r.majsoulUid, r]));
   const regByName = new Map(regs.map((r) => [r.majsoulName.trim().toLowerCase(), r]));
-
-  const allRecords = recordsResult.rows.map(toRecord).filter((rec) => {
-    if (modeFilter === "4p") return !isThreePlayerMode(rec.matchMode);
-    if (modeFilter === "3p") return isThreePlayerMode(rec.matchMode);
-    return true;
-  });
 
   type Bucket = {
     key: string;
@@ -509,7 +502,7 @@ export async function computeLeaderboard(
 
   const buckets = new Map<string, Bucket>();
 
-  for (const rec of allRecords) {
+  for (const rec of records) {
     const matchedReg =
       (rec.userId ? regByUserId.get(rec.userId) : undefined) ??
       (rec.majsoulUid ? regByUid.get(rec.majsoulUid) : undefined) ??
@@ -529,9 +522,9 @@ export async function computeLeaderboard(
         userId: resolvedUserId,
         playerName: matchedReg?.majsoulName ?? rec.playerName,
         majsoulUid: matchedReg?.majsoulUid ?? rec.majsoulUid,
-        avatar: matchedReg?.userAvatar ?? null,
+        avatar: matchedReg ? matchedReg.userAvatar ?? null : resolvedUserId ? avatarMap.get(resolvedUserId) ?? null : null,
         rankLabel: matchedReg?.rankLabel,
-        badges: matchedReg?.badges ?? [],
+        badges: resolvedUserId ? badgeMap.get(resolvedUserId) ?? [] : [],
         records: [],
       };
       buckets.set(key, bucket);
@@ -539,34 +532,9 @@ export async function computeLeaderboard(
     bucket.records.push(rec);
   }
 
-  // 查询尚未在报名列表里的玩家头像和徽章
-  const missingUserIds = [...buckets.values()]
-    .map((b) => b.userId)
-    .filter((id): id is string => Boolean(id) && !regByUserId.has(id!));
-
-  if (missingUserIds.length > 0) {
-    const placeholders = missingUserIds.map(() => "?").join(", ");
-    const [usersRes, extraBadges] = await Promise.all([
-      db.execute({
-        sql: `SELECT id, avatar FROM users WHERE id IN (${placeholders})`,
-        args: missingUserIds,
-      }),
-      getBadgesByUserIds(missingUserIds),
-    ]);
-    const avatarMap = new Map(
-      usersRes.rows.map((r) => [String(r.id), r.avatar == null ? null : String(r.avatar)]),
-    );
-    for (const bucket of buckets.values()) {
-      if (bucket.userId && !regByUserId.has(bucket.userId)) {
-        bucket.avatar = avatarMap.get(bucket.userId) ?? null;
-        bucket.badges = extraBadges.get(bucket.userId) ?? [];
-      }
-    }
-  }
-
   const maxGames = rankingRule === "best5" ? 5 : rankingRule === "best3" ? 3 : Infinity;
-
   const entries: LeaderboardEntry[] = [];
+
   for (const bucket of buckets.values()) {
     const sortedPts = bucket.records.map((r) => r.pt).sort((a, b) => b - a);
     const validSlice = Number.isFinite(maxGames) ? sortedPts.slice(0, maxGames) : sortedPts;
@@ -617,6 +585,80 @@ export async function computeLeaderboard(
   return entries;
 }
 
+export async function computeAllLeaderboards(
+  season: string,
+  rankingRule: MajsoulRankingRule,
+): Promise<LeaderboardDataset> {
+  const db = await getDatabase();
+  const [recordsRes, regsRes] = await db.batch(
+    [
+      {
+        sql: "SELECT * FROM majsoul_records WHERE season = ? AND status = 'approved' ORDER BY created_at DESC",
+        args: [season],
+      },
+      {
+        sql: `SELECT r.*, u.name AS user_name, u.avatar AS user_avatar
+          FROM majsoul_registrations r
+          LEFT JOIN users u ON u.id = r.user_id
+          WHERE r.season = ? AND r.status = 'approved'
+          ORDER BY r.created_at DESC`,
+        args: [season],
+      },
+    ],
+    "read",
+  );
+
+  const allRecords = recordsRes.rows.map(toRecord);
+  const regs = regsRes.rows.map(toRegistration);
+  const regUserIds = new Set(regs.map((r) => r.userId));
+  const recordUserIds = allRecords.map((r) => r.userId).filter((id): id is string => Boolean(id));
+  const allUserIds = [...new Set([...regUserIds, ...recordUserIds])];
+  const missingAvatarIds = recordUserIds.filter((id) => !regUserIds.has(id));
+
+  const [badgeMap, usersRes] = await Promise.all([
+    getBadgesByUserIds(allUserIds),
+    missingAvatarIds.length > 0
+      ? db.execute({
+          sql: `SELECT id, avatar FROM users WHERE id IN (${missingAvatarIds.map(() => "?").join(", ")})`,
+          args: missingAvatarIds,
+        })
+      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
+  ]);
+
+  const avatarMap = new Map(
+    usersRes.rows.map((r) => [String(r.id), r.avatar == null ? null : String(r.avatar)]),
+  );
+
+  return {
+    all: buildLeaderboardFromRows(allRecords, regs, avatarMap, badgeMap, rankingRule),
+    fourPlayer: buildLeaderboardFromRows(
+      allRecords.filter((r) => !isThreePlayerMode(r.matchMode)),
+      regs,
+      avatarMap,
+      badgeMap,
+      rankingRule,
+    ),
+    threePlayer: buildLeaderboardFromRows(
+      allRecords.filter((r) => isThreePlayerMode(r.matchMode)),
+      regs,
+      avatarMap,
+      badgeMap,
+      rankingRule,
+    ),
+  };
+}
+
+export async function computeLeaderboard(
+  season: string,
+  rankingRule: MajsoulRankingRule,
+  modeFilter: "all" | "4p" | "3p" = "all",
+): Promise<LeaderboardEntry[]> {
+  const data = await computeAllLeaderboards(season, rankingRule);
+  if (modeFilter === "4p") return data.fourPlayer;
+  if (modeFilter === "3p") return data.threePlayer;
+  return data.all;
+}
+
 export async function listHighlights(
   season: string,
   actorKey?: string | null,
@@ -635,24 +677,43 @@ export async function listHighlights(
   });
 
   const rows = result.rows;
-  const userIds = rows
-    .map((r) => (r.user_id == null ? "" : String(r.user_id)))
-    .filter(Boolean);
-  const badgeMap = await getBadgesByUserIds(userIds);
+  if (rows.length === 0) return [];
 
-  return Promise.all(
-    rows.map(async (row) => {
-      const rec = toRecord(row);
-      const summary = await getPostReactions(`ms-hl-${rec.id}`, actorKey);
-      return {
-        ...rec,
-        avatar: row.user_avatar == null ? null : String(row.user_avatar),
-        badges: rec.userId ? badgeMap.get(rec.userId) ?? [] : [],
-        reactionCounts: summary.counts,
-        myReactions: summary.mine,
-      };
-    }),
-  );
+  const records = rows.map(toRecord);
+  const userIds = records.map((r) => r.userId).filter((id): id is string => Boolean(id));
+  const slugs = records.map((r) => `ms-hl-${r.id}`);
+
+  const [badgeMap, reactionsBySlug] = await Promise.all([
+    getBadgesByUserIds(userIds),
+    getPostReactionsBatch(slugs, actorKey),
+  ]);
+
+  return rows.map((row, idx) => {
+    const rec = records[idx];
+    const summary = reactionsBySlug[`ms-hl-${rec.id}`] ?? {
+      counts: { good: 0, scoop: 0, resonate: 0 },
+      mine: [],
+    };
+    return {
+      ...rec,
+      avatar: row.user_avatar == null ? null : String(row.user_avatar),
+      badges: rec.userId ? badgeMap.get(rec.userId) ?? [] : [],
+      reactionCounts: summary.counts,
+      myReactions: summary.mine,
+    };
+  });
+}
+
+export async function getMyReactionsForSlugs(
+  slugs: string[],
+  actorKey: string,
+): Promise<Record<string, Array<"good" | "scoop" | "resonate">>> {
+  const batch = await getPostReactionsBatch(slugs, actorKey);
+  const out: Record<string, Array<"good" | "scoop" | "resonate">> = {};
+  for (const [slug, summary] of Object.entries(batch)) {
+    out[slug] = summary.mine;
+  }
+  return out;
 }
 
 const DEFAULT_WWYD_PUZZLES: Array<Omit<WwydPuzzle, "id" | "createdAt">> = [
@@ -710,33 +771,63 @@ function toWwydPuzzle(row: Record<string, unknown>): WwydPuzzle {
   };
 }
 
-export async function ensureSeededWwydPuzzles(): Promise<void> {
-  const db = await getDatabase();
-  const countRes = await db.execute("SELECT COUNT(*) AS cnt FROM majsoul_wwyd_puzzles");
-  if ((Number(countRes.rows[0]?.cnt) || 0) > 0) return;
+const globalWwyd = globalThis as typeof globalThis & {
+  __wenwenWwydSeeded?: Promise<void>;
+};
 
-  const baseTime = Date.now();
-  for (let i = 0; i < DEFAULT_WWYD_PUZZLES.length; i += 1) {
-    const p = DEFAULT_WWYD_PUZZLES[i];
-    await db.execute({
-      sql: `INSERT OR IGNORE INTO majsoul_wwyd_puzzles
-        (id, title, round_info, dora_indicator, hand_tiles, tsumo_tile, options_json, recommended_tile, analysis, is_active, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        `wwyd-seed-${i + 1}`,
-        p.title,
-        p.roundInfo,
-        p.doraIndicator,
-        p.handTiles.join(" "),
-        p.tsumoTile,
-        JSON.stringify(p.options),
-        p.recommendedTile ?? null,
-        p.analysis,
-        p.isActive ? 1 : 0,
-        new Date(baseTime - i * 60000).toISOString(),
-      ],
+export async function ensureSeededWwydPuzzles(): Promise<void> {
+  if (!globalWwyd.__wenwenWwydSeeded) {
+    globalWwyd.__wenwenWwydSeeded = (async () => {
+      const db = await getDatabase();
+      const countRes = await db.execute("SELECT COUNT(*) AS cnt FROM majsoul_wwyd_puzzles");
+      if ((Number(countRes.rows[0]?.cnt) || 0) > 0) return;
+
+      const baseTime = Date.now();
+      const statements = DEFAULT_WWYD_PUZZLES.map((p, i) => ({
+        sql: `INSERT OR IGNORE INTO majsoul_wwyd_puzzles
+          (id, title, round_info, dora_indicator, hand_tiles, tsumo_tile, options_json, recommended_tile, analysis, is_active, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          `wwyd-seed-${i + 1}`,
+          p.title,
+          p.roundInfo,
+          p.doraIndicator,
+          p.handTiles.join(" "),
+          p.tsumoTile,
+          JSON.stringify(p.options),
+          p.recommendedTile ?? null,
+          p.analysis,
+          p.isActive ? 1 : 0,
+          new Date(baseTime - i * 60000).toISOString(),
+        ],
+      }));
+      await db.batch(statements, "write");
+    })().catch((err) => {
+      globalWwyd.__wenwenWwydSeeded = undefined;
+      throw err;
     });
   }
+  return globalWwyd.__wenwenWwydSeeded;
+}
+
+export async function getMyWwydVotes(
+  puzzleIds: string[],
+  actorKey: string,
+): Promise<Record<string, string>> {
+  if (puzzleIds.length === 0 || !actorKey) return {};
+  const db = await getDatabase();
+  const placeholders = puzzleIds.map(() => "?").join(", ");
+  const res = await db.execute({
+    sql: `SELECT puzzle_id, tile
+      FROM majsoul_wwyd_votes
+      WHERE puzzle_id IN (${placeholders}) AND actor_key = ?`,
+    args: [...puzzleIds, actorKey],
+  });
+  const out: Record<string, string> = {};
+  for (const row of res.rows) {
+    out[String(row.puzzle_id)] = String(row.tile);
+  }
+  return out;
 }
 
 export async function listWwydPuzzles(onlyActive = false): Promise<WwydPuzzle[]> {
@@ -913,24 +1004,43 @@ export async function deleteWwydPuzzle(id: string): Promise<boolean> {
 export async function getMajsoulSummary() {
   const config = await getMajsoulConfig();
   const db = await getDatabase();
-  const [regCountRes, recordStatsRes, leaderboard] = await Promise.all([
-    db.execute({
-      sql: "SELECT COUNT(*) AS cnt FROM majsoul_registrations WHERE season = ? AND status = 'approved'",
-      args: [config.season],
-    }),
-    db.execute({
-      sql: `SELECT
-          COUNT(*) AS total_matches,
-          SUM(CASE WHEN is_yakuman = 1 THEN 1 ELSE 0 END) AS yakuman_cnt,
-          SUM(CASE WHEN (highlight_title IS NOT NULL AND TRIM(highlight_title) != '') OR is_yakuman = 1 THEN 1 ELSE 0 END) AS highlight_cnt
-        FROM majsoul_records
-        WHERE season = ? AND status = 'approved'`,
-      args: [config.season],
-    }),
-    computeLeaderboard(config.season, config.rankingRule, "all"),
-  ]);
+  const [recordsRes, regsRes] = await db.batch(
+    [
+      {
+        sql: "SELECT * FROM majsoul_records WHERE season = ? AND status = 'approved' ORDER BY created_at DESC",
+        args: [config.season],
+      },
+      {
+        sql: `SELECT r.*, u.name AS user_name, u.avatar AS user_avatar
+          FROM majsoul_registrations r
+          LEFT JOIN users u ON u.id = r.user_id
+          WHERE r.season = ? AND r.status = 'approved'
+          ORDER BY r.created_at DESC`,
+        args: [config.season],
+      },
+    ],
+    "read",
+  );
 
-  const statsRow = recordStatsRes.rows[0] ?? {};
+  const records = recordsRes.rows.map(toRecord);
+  const regs = regsRes.rows.map(toRegistration);
+  const leaderboard = buildLeaderboardFromRows(
+    records,
+    regs,
+    new Map(),
+    new Map(),
+    config.rankingRule,
+  );
+
+  let yakumanCount = 0;
+  let highlightCount = 0;
+  for (const r of records) {
+    if (r.isYakuman) yakumanCount += 1;
+    if ((r.highlightTitle && r.highlightTitle.trim().length > 0) || r.isYakuman) {
+      highlightCount += 1;
+    }
+  }
+
   const publicConfig = {
     season: config.season,
     title: config.title,
@@ -949,10 +1059,10 @@ export async function getMajsoulSummary() {
   };
   return {
     config: publicConfig,
-    registeredCount: Number(regCountRes.rows[0]?.cnt) || 0,
-    approvedMatchesCount: Number(statsRow.total_matches) || 0,
-    yakumanCount: Number(statsRow.yakuman_cnt) || 0,
-    highlightCount: Number(statsRow.highlight_cnt) || 0,
+    registeredCount: regs.length,
+    approvedMatchesCount: records.length,
+    yakumanCount,
+    highlightCount,
     topThree: leaderboard.slice(0, 3).map((item) => ({
       playerName: item.playerName,
       validPt: item.validPt,

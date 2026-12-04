@@ -198,10 +198,17 @@ function databaseConfig(): { url: string; authToken?: string } {
   return { url: pathToFileURL(localDatabasePath).href };
 }
 
+const SCHEMA_VERSION = "4";
+
 async function ensureColumns(client: Client): Promise<void> {
-  const userInfo = await client.execute("PRAGMA table_info(users)");
-  const commentInfo = await client.execute("PRAGMA table_info(comments)");
-  const recordInfo = await client.execute("PRAGMA table_info(majsoul_records)");
+  const [userInfo, commentInfo, recordInfo] = await client.batch(
+    [
+      "PRAGMA table_info(users)",
+      "PRAGMA table_info(comments)",
+      "PRAGMA table_info(majsoul_records)",
+    ],
+    "read",
+  );
   const userCols = new Set(userInfo.rows.map((row) => String(row.name)));
   const commentCols = new Set(commentInfo.rows.map((row) => String(row.name)));
   const recordCols = new Set(recordInfo.rows.map((row) => String(row.name)));
@@ -231,6 +238,12 @@ async function ensureColumns(client: Client): Promise<void> {
   statements.push(
     "CREATE UNIQUE INDEX IF NOT EXISTS majsoul_records_season_ext_idx ON majsoul_records (season, external_key) WHERE external_key IS NOT NULL",
   );
+  statements.push({
+    sql: `INSERT INTO site_config (key, value, updated_at)
+      VALUES ('schema_version', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    args: [SCHEMA_VERSION, new Date().toISOString()],
+  });
   await client.batch(statements, "write");
 }
 
@@ -243,6 +256,16 @@ async function createDatabase(): Promise<Client> {
   for (let retryDelayMs = 25; ; retryDelayMs *= 2) {
     const client = createClient(config);
     try {
+      try {
+        const versionRes = await client.execute(
+          "SELECT value FROM site_config WHERE key = 'schema_version' LIMIT 1",
+        );
+        if (versionRes.rows[0]?.value === SCHEMA_VERSION) {
+          return client;
+        }
+      } catch {
+        // 新库还没有 site_config 表时直接继续建表
+      }
       await client.batch(schema, "write");
       await ensureColumns(client);
       return client;

@@ -4,40 +4,41 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
-
-type SessionInfo = {
-  name: string;
-  email: string;
-  isAdmin: boolean;
-  avatar?: string | null;
-};
+import {
+  fetchClientSession,
+  invalidateClientSession,
+  type ClientSessionInfo,
+} from "@/lib/client-session";
 
 export default function AccountNav() {
   const pathname = usePathname();
-  const [user, setUser] = useState<SessionInfo | null>(null);
+  const [user, setUser] = useState<ClientSessionInfo | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  const load = useCallback(() => {
-    fetch("/api/session", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data: { user: SessionInfo | null }) => {
-        setUser(data.user);
+  const load = useCallback((force = false) => {
+    fetchClientSession(force)
+      .then((next) => {
+        setUser(next);
         setLoaded(true);
       })
       .catch(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
-    load();
+    load(false);
   }, [load, pathname]);
 
   useEffect(() => {
-    const refresh = () => load();
+    const refresh = () => {
+      invalidateClientSession();
+      load(true);
+    };
     window.addEventListener("account:refresh", refresh);
     return () => window.removeEventListener("account:refresh", refresh);
   }, [load]);
 
   const logout = useCallback(async () => {
+    invalidateClientSession();
     await fetch("/api/logout", { method: "POST" });
     window.location.href = "/";
   }, []);

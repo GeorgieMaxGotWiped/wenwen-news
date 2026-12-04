@@ -81,3 +81,58 @@ export async function getReactionCountsByPost(): Promise<Map<string, number>> {
   }
   return map;
 }
+
+export async function getPostReactionsBatch(
+  postSlugs: string[],
+  actorKey?: string | null,
+): Promise<Record<string, ReactionSummary>> {
+  const out: Record<string, ReactionSummary> = {};
+  const unique = [...new Set(postSlugs.filter(Boolean))];
+  for (const slug of unique) {
+    out[slug] = { counts: emptyCounts(), mine: [] };
+  }
+  if (unique.length === 0) return out;
+
+  const db = await getDatabase();
+  const placeholders = unique.map(() => "?").join(", ");
+  const queries = [
+    {
+      sql: `SELECT post_slug, reaction, COUNT(*) AS cnt
+        FROM post_reactions
+        WHERE post_slug IN (${placeholders})
+        GROUP BY post_slug, reaction`,
+      args: unique,
+    },
+    ...(actorKey
+      ? [
+          {
+            sql: `SELECT post_slug, reaction
+              FROM post_reactions
+              WHERE post_slug IN (${placeholders}) AND actor_key = ?`,
+            args: [...unique, actorKey],
+          },
+        ]
+      : []),
+  ];
+
+  const results = await db.batch(queries, "read");
+  for (const row of results[0].rows) {
+    const slug = String(row.post_slug);
+    const key = String(row.reaction);
+    if (out[slug] && isReactionKey(key)) {
+      out[slug].counts[key] = Number(row.cnt) || 0;
+    }
+  }
+
+  if (results[1]) {
+    for (const row of results[1].rows) {
+      const slug = String(row.post_slug);
+      const key = String(row.reaction);
+      if (out[slug] && isReactionKey(key)) {
+        out[slug].mine.push(key);
+      }
+    }
+  }
+
+  return out;
+}

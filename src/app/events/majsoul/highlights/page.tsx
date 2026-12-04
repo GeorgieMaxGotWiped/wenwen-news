@@ -4,11 +4,11 @@ import MajsoulHighlightWall from "@/components/majsoul/MajsoulHighlightWall";
 import MajsoulRecordForm from "@/components/majsoul/MajsoulRecordForm";
 import { getActiveUser } from "@/lib/auth";
 import {
-  getMajsoulConfig,
+  getMyReactionsForSlugs,
   getUserRegistration,
-  listHighlights,
   listMatchRecords,
 } from "@/lib/majsoul";
+import { getCachedHighlightsBase, getCachedMajsoulConfig } from "@/lib/majsoul-cache";
 
 export const metadata: Metadata = {
   title: "名场面与提报 · 文文杯雀魂校园赛",
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MajsoulHighlightsPage() {
   const [config, activeUser, cookieStore] = await Promise.all([
-    getMajsoulConfig(),
+    getCachedMajsoulConfig(),
     getActiveUser(),
     cookies(),
   ]);
@@ -30,13 +30,26 @@ export default async function MajsoulHighlightsPage() {
       ? `g:${visitorId}`
       : null;
 
-  const [highlights, myRegistration, myRecords] = await Promise.all([
-    listHighlights(config.season, actorKey),
+  const [baseHighlights, myRegistration, myRecords] = await Promise.all([
+    getCachedHighlightsBase(config.season, 24),
     activeUser ? getUserRegistration(config.season, activeUser.id) : Promise.resolve(null),
     activeUser
       ? listMatchRecords(config.season, { userId: activeUser.id, limit: 10 })
       : Promise.resolve([]),
   ]);
+
+  const myReactionsMap =
+    actorKey && baseHighlights.length > 0
+      ? await getMyReactionsForSlugs(
+          baseHighlights.map((item) => `ms-hl-${item.id}`),
+          actorKey,
+        )
+      : {};
+
+  const highlights = baseHighlights.map((item) => ({
+    ...item,
+    myReactions: myReactionsMap[`ms-hl-${item.id}`] ?? [],
+  }));
 
   return (
     <div className="ms-subpage">

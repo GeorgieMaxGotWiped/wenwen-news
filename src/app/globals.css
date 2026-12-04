@@ -4320,4 +4320,45 @@ a {
   }
 }
 
+.ms-skeleton {
+  display: grid;
+  gap: 14px;
+}
+
+.ms-skeleton-bar,
+.ms-skeleton-card {
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: ms-shimmer 1.3s ease-in-out infinite;
+  border: 1px solid var(--line);
+}
+
+.ms-skeleton-bar {
+  height: 28px;
+  width: 240px;
+}
+
+.ms-skeleton-bar.is-wide {
+  width: min(360px, 100%);
+}
+
+.ms-skeleton-card {
+  height: 180px;
+}
+
+.ms-skeleton-card.is-short {
+  height: 110px;
+}
+
+@keyframes ms-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+
 

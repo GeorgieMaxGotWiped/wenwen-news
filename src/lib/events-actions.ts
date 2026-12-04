@@ -10,6 +10,7 @@ import {
   setEventPublished,
   upsertSiteEvent,
 } from "@/lib/events";
+import { invalidateMajsoulTags, TAG_MAJSOUL_CONFIG, TAG_SITE_EVENTS } from "@/lib/majsoul-cache";
 
 const asString = (value: FormDataEntryValue | null) => (typeof value === "string" ? value : "");
 
@@ -38,6 +39,7 @@ export async function toggleEventPublishAction(formData: FormData): Promise<void
   if (slug) {
     await setEventPublished(slug, published);
   }
+  invalidateMajsoulTags([TAG_SITE_EVENTS, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/", "layout");
   revalidatePath("/events", "layout");
   revalidatePath("/review/events");
@@ -53,6 +55,7 @@ export async function toggleEventFeaturedAction(formData: FormData): Promise<voi
   if (slug) {
     await setEventFeatured(slug, featured);
   }
+  invalidateMajsoulTags([TAG_SITE_EVENTS, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/", "layout");
   revalidatePath("/events", "layout");
   revalidatePath("/review/events");
@@ -91,6 +94,7 @@ export async function updateSiteEventAction(formData: FormData): Promise<void> {
     sortOrder: Number.isFinite(sortOrder) ? Math.round(sortOrder) : existing.sortOrder,
   });
 
+  invalidateMajsoulTags([TAG_SITE_EVENTS, TAG_MAJSOUL_CONFIG]);
   revalidatePath("/", "layout");
   revalidatePath("/events", "layout");
   revalidatePath("/review/events");
@@ -130,6 +134,7 @@ export async function createSiteEventAction(formData: FormData): Promise<void> {
     sortOrder: Number.isFinite(sortOrder) ? Math.round(sortOrder) : 50,
   });
 
+  invalidateMajsoulTags([TAG_SITE_EVENTS]);
   revalidatePath("/", "layout");
   revalidatePath("/events", "layout");
   revalidatePath("/review/events");
@@ -144,6 +149,7 @@ export async function deleteSiteEventAction(formData: FormData): Promise<void> {
   if (slug) {
     await deleteSiteEvent(slug);
   }
+  invalidateMajsoulTags([TAG_SITE_EVENTS]);
   revalidatePath("/", "layout");
   revalidatePath("/events", "layout");
   revalidatePath("/review/events");

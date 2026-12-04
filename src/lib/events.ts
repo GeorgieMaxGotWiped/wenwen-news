@@ -38,38 +38,50 @@ function toSiteEvent(row: Record<string, unknown>): SiteEvent {
   };
 }
 
-export async function ensureSeededSiteEvents(): Promise<void> {
-  const db = await getDatabase();
-  const existing = await db.execute({
-    sql: "SELECT slug FROM site_events WHERE slug = 'majsoul' LIMIT 1",
-    args: [],
-  });
-  if (existing.rows.length > 0) return;
+const globalEvents = globalThis as typeof globalThis & {
+  __wenwenSiteEventsSeeded?: Promise<void>;
+};
 
-  const config = await getMajsoulConfig();
-  const now = new Date().toISOString();
-  await db.execute({
-    sql: `INSERT OR IGNORE INTO site_events
-      (slug, title, subtitle, summary, cover_url, href, category_label, status_label, schedule_text,
-       published, featured, sort_order, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      "majsoul",
-      config.title,
-      config.subtitle,
-      "雀魂大会室自由积分赛、牌桌名场面墙与「文文何切」牌理互动。",
-      "/media/majsoul-banner.webp",
-      "/events/majsoul",
-      "雀魂赛事",
-      EVENT_STATUS_LABELS[config.status],
-      config.scheduleText,
-      1,
-      config.showHomeBanner ? 1 : 0,
-      10,
-      now,
-      now,
-    ],
-  });
+export async function ensureSeededSiteEvents(): Promise<void> {
+  if (!globalEvents.__wenwenSiteEventsSeeded) {
+    globalEvents.__wenwenSiteEventsSeeded = (async () => {
+      const db = await getDatabase();
+      const existing = await db.execute({
+        sql: "SELECT slug FROM site_events WHERE slug = 'majsoul' LIMIT 1",
+        args: [],
+      });
+      if (existing.rows.length > 0) return;
+
+      const config = await getMajsoulConfig();
+      const now = new Date().toISOString();
+      await db.execute({
+        sql: `INSERT OR IGNORE INTO site_events
+          (slug, title, subtitle, summary, cover_url, href, category_label, status_label, schedule_text,
+           published, featured, sort_order, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          "majsoul",
+          config.title,
+          config.subtitle,
+          "雀魂大会室自由积分赛、牌桌名场面墙与「文文何切」牌理互动。",
+          "/media/majsoul-banner.webp",
+          "/events/majsoul",
+          "雀魂赛事",
+          EVENT_STATUS_LABELS[config.status],
+          config.scheduleText,
+          1,
+          config.showHomeBanner ? 1 : 0,
+          10,
+          now,
+          now,
+        ],
+      });
+    })().catch((err) => {
+      globalEvents.__wenwenSiteEventsSeeded = undefined;
+      throw err;
+    });
+  }
+  return globalEvents.__wenwenSiteEventsSeeded;
 }
 
 export async function listSiteEvents(options?: { includeUnpublished?: boolean }): Promise<SiteEvent[]> {

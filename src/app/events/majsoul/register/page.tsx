@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import MajsoulRegisterPanel from "@/components/majsoul/MajsoulRegisterPanel";
 import { getActiveUser } from "@/lib/auth";
-import { getMajsoulConfig, getUserRegistration, listRegistrations } from "@/lib/majsoul";
+import { getUserRegistration } from "@/lib/majsoul";
+import { getCachedMajsoulConfig, getCachedRegistrations } from "@/lib/majsoul-cache";
 
 export const metadata: Metadata = {
   title: "报名参赛 · 文文杯雀魂校园赛",
@@ -10,9 +11,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function MajsoulRegisterPage() {
-  const [config, activeUser] = await Promise.all([getMajsoulConfig(), getActiveUser()]);
+  const [config, activeUser] = await Promise.all([getCachedMajsoulConfig(), getActiveUser()]);
   const [registrations, myRegistration] = await Promise.all([
-    listRegistrations(config.season, false),
+    getCachedRegistrations(config.season),
     activeUser ? getUserRegistration(config.season, activeUser.id) : Promise.resolve(null),
   ]);
 
